@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="paper">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Purely Functional Reactive 3D Engines: Theory and Implementation / 純粋関数型リアクティブ3Dエンジンの理論と実装</title>
+  <link rel="stylesheet" href="./assets/book-style.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <script src="./assets/book-engine.js"></script>
+  <script src="./demos/demo-host.js"></script>
+
+  <!-- Cover, Chapters & Appendices (JA / EN) -->
+  <script src="./content/ja/cover.ja.js"></script>
+  <script src="./content/en/cover.en.js"></script>
+  <!-- Future chapters (register in reading / DAG order):
+  <script src="./content/ja/part0_ch00.ja.js"></script>
+  <script src="./content/en/part0_ch00.en.js"></script>
+  <script src="./content/ja/part1_ch01.ja.js"></script>
+  <script src="./content/en/part1_ch01.en.js"></script>
+  -->
+
+  <script>
+    BookEngine.mount({
+      targetId: "app",
+      defaultChapter: "cover",
+      storagePrefix: "pfr3d"
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,1643 @@
+/* ==========================================================================
+   Purely Functional Reactive 3D Engines — Shared Stylesheet v2 (book-style.css)
+   Inherited from calcmath v2 + pfr3d extensions (Haskell/WGSL code & WebGPU demos)
+   Themes: Paper / Sepia / Ink | Book-like Monochrome Typography
+   Language-independent Corner Brackets & Dedicated \infer Layout
+   ========================================================================== */
+
+:root,
+html[data-theme="paper"] {
+  --bg: #fdfcfa;
+  --surface: #f7f5f0;
+  --surface-alt: #f0ede5;
+  --ink: #1e1e1c;
+  --ink-soft: #43423d;
+  --muted: #6e6c64;
+  --hairline: #dfdcd3;
+  --hairline-strong: #c7c3b7;
+  --bracket: rgba(95, 92, 83, 0.62);
+  --accent: #2c4a6e;
+  --accent-bg: rgba(44, 74, 110, 0.08);
+  --accent-underline: rgba(44, 74, 110, 0.36);
+  --badge-bg: #ece9e0;
+  --badge-ink: #4a4841;
+  --ok: #2d6a4f;
+  --ok-bg: rgba(45, 106, 79, 0.1);
+  --err: #9e2a2b;
+  --err-bg: rgba(158, 42, 43, 0.1);
+  --shadow: 0 10px 30px rgba(24, 22, 18, 0.12);
+  --toolbar-bg: rgba(253, 252, 250, 0.92);
+  --highlight-flash: rgba(44, 74, 110, 0.14);
+}
+
+html[data-theme="sepia"] {
+  --bg: #f4ecd8;
+  --surface: #ece2ca;
+  --surface-alt: #e3d6b8;
+  --ink: #2f261b;
+  --ink-soft: #4f412f;
+  --muted: #76644c;
+  --hairline: #d7c9ab;
+  --hairline-strong: #bfb08e;
+  --bracket: rgba(118, 100, 76, 0.64);
+  --accent: #6b4423;
+  --accent-bg: rgba(107, 68, 35, 0.1);
+  --accent-underline: rgba(107, 68, 35, 0.4);
+  --badge-bg: #e1d4b7;
+  --badge-ink: #52412c;
+  --ok: #3a643d;
+  --ok-bg: rgba(58, 100, 61, 0.12);
+  --err: #942b25;
+  --err-bg: rgba(148, 43, 37, 0.12);
+  --shadow: 0 10px 30px rgba(47, 38, 27, 0.16);
+  --toolbar-bg: rgba(244, 236, 216, 0.93);
+  --highlight-flash: rgba(107, 68, 35, 0.16);
+}
+
+html[data-theme="ink"] {
+  --bg: #17181a;
+  --surface: #1f2124;
+  --surface-alt: #272a2e;
+  --ink: #e4e2dc;
+  --ink-soft: #c1beb6;
+  --muted: #928f87;
+  --hairline: #31343a;
+  --hairline-strong: #454952;
+  --bracket: rgba(164, 161, 152, 0.56);
+  --accent: #8cb4dc;
+  --accent-bg: rgba(140, 180, 220, 0.13);
+  --accent-underline: rgba(140, 180, 220, 0.42);
+  --badge-bg: #2a2d33;
+  --badge-ink: #bbb8b0;
+  --ok: #6cc095;
+  --ok-bg: rgba(108, 192, 149, 0.14);
+  --err: #e57a7a;
+  --err-bg: rgba(229, 122, 122, 0.16);
+  --shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+  --toolbar-bg: rgba(23, 24, 26, 0.92);
+  --highlight-flash: rgba(140, 180, 220, 0.2);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+  scroll-padding-top: 4.5rem;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, "Times New Roman", serif;
+  line-height: 1.82;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+html[lang="en"] body {
+  font-family: Georgia, "Palatino Linotype", "Book Antiqua", "Times New Roman", serif;
+  line-height: 1.74;
+}
+
+/* ---------- Top Toolbar ---------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  padding: 0.6rem 1.25rem;
+  background: var(--toolbar-bg);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--hairline);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 0.82rem;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.topbar-title {
+  font-weight: 600;
+  color: var(--ink-soft);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.theme-group,
+.lang-group {
+  display: inline-flex;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.theme-btn,
+.lang-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  padding: 0.28rem 0.62rem;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.theme-btn + .theme-btn,
+.lang-btn + .lang-btn {
+  border-left: 1px solid var(--hairline);
+}
+
+.theme-btn[aria-pressed="true"],
+.lang-btn[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.tool-btn {
+  appearance: none;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  padding: 0.28rem 0.66rem;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.tool-btn:hover {
+  background: var(--surface-alt);
+}
+
+.tool-btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.dag-badge.dag-ok {
+  border-color: var(--ok);
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.dag-badge.dag-err {
+  border-color: var(--err);
+  background: var(--err-bg);
+  color: var(--err);
+}
+
+/* ---------- Main Article Layout ---------- */
+.book-main {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 2.2rem 1.5rem 6rem;
+}
+
+body.drawer-open .book-main {
+  transition: margin-right 0.2s ease;
+}
+
+@media (min-width: 1200px) {
+  body.drawer-open .book-main {
+    margin-right: max(calc((100vw - 780px) / 2), 400px);
+  }
+}
+
+/* ---------- Headings & Prose ---------- */
+.book-main h1 {
+  font-size: 1.85rem;
+  line-height: 1.35;
+  margin: 0 0 1.4rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--hairline-strong);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.book-main h2 {
+  font-size: 1.35rem;
+  line-height: 1.4;
+  margin: 3rem 0 1.1rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--hairline);
+  font-weight: 700;
+}
+
+.book-main h3 {
+  font-size: 1.08rem;
+  line-height: 1.45;
+  margin: 2.1rem 0 0.75rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.book-main h4 {
+  font-size: 0.98rem;
+  margin: 1.5rem 0 0.5rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.book-main p {
+  margin: 0.85rem 0;
+}
+
+.book-main hr {
+  border: none;
+  border-top: 1px solid var(--hairline);
+  margin: 2.4rem 0;
+}
+
+.book-main ul,
+.book-main ol {
+  margin: 0.75rem 0 0.9rem;
+  padding-left: 1.5rem;
+}
+
+.book-main li {
+  margin: 0.32rem 0;
+}
+
+.book-main code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.86em;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  padding: 0.06em 0.34em;
+}
+
+/* ---------- Quiet Book-like Code Blocks (Haskell / WGSL / etc.) ---------- */
+.code-block {
+  margin: 1.2rem 0 1.4rem;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.34rem 0.75rem;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface-alt);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 0.73rem;
+}
+
+.code-lang-badge {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--badge-ink);
+}
+
+.code-copy-btn {
+  padding: 0.12rem 0.48rem;
+  font-size: 0.72rem;
+}
+
+.code-pre {
+  margin: 0;
+  padding: 0.85rem 1.05rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.84rem;
+  line-height: 1.58;
+  tab-size: 2;
+  white-space: pre;
+  color: var(--ink);
+}
+
+.book-main .code-pre code {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  font-size: inherit;
+  color: inherit;
+}
+
+/* ---------- WebGPU Live Demo Container (:::demo) ---------- */
+.demo-frame {
+  margin: 1.65rem 0 1.85rem;
+  background: var(--surface);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.demo-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.75rem;
+  padding: 0.55rem 0.9rem;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface-alt);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 0.8rem;
+}
+
+.demo-title-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.demo-badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 0.08rem 0.44rem;
+  border-radius: 4px;
+  background: var(--badge-bg);
+  color: var(--badge-ink);
+  border: 1px solid var(--hairline-strong);
+}
+
+.demo-badge.demo-badge-gpu {
+  border-color: var(--ok);
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.demo-name {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.demo-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.demo-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.demo-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.demo-preview-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.demo-placeholder {
+  text-align: center;
+  padding: 1.5rem 1.25rem;
+  color: var(--muted);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+.demo-placeholder-code {
+  display: inline-block;
+  margin-top: 0.4rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.demo-overlay {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  background: rgba(23, 24, 26, 0.16);
+}
+
+.demo-launch-btn {
+  appearance: none;
+  border: 1px solid var(--ink);
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--bg);
+  padding: 0.48rem 1.15rem;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.demo-launch-btn:hover {
+  opacity: 0.88;
+}
+
+.demo-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 1rem;
+  padding: 0.55rem 0.9rem;
+  border-top: 1px solid var(--hairline);
+  background: var(--surface-alt);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.demo-fallback-guide {
+  padding: 0.52rem 0.9rem;
+  border-top: 1px solid var(--hairline);
+  background: var(--surface-alt);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.demo-caption {
+  padding: 0.72rem 0.95rem;
+  border-top: 1px solid var(--hairline);
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+.demo-caption > :first-child {
+  margin-top: 0;
+}
+
+.demo-caption > :last-child {
+  margin-bottom: 0;
+}
+
+/* Quiet Book-like Blockquote (no heavy colored left bar) */
+.book-main blockquote {
+  margin: 1.35rem 0;
+  padding: 0.9rem 1.15rem;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.book-main blockquote > :first-child {
+  margin-top: 0;
+}
+
+.book-main blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+/* ---------- Tables ---------- */
+.table-wrap {
+  overflow-x: auto;
+  margin: 1.2rem 0;
+}
+
+.book-main table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+.book-main th,
+.book-main td {
+  padding: 0.52rem 0.75rem;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: top;
+}
+
+.book-main thead th {
+  border-top: 1.5px solid var(--hairline-strong);
+  border-bottom: 1.5px solid var(--hairline-strong);
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.book-main tbody tr:last-child td {
+  border-bottom: 1.5px solid var(--hairline-strong);
+}
+
+/* ---------- Statement Blocks (Book-like Monochrome, no left stripe) ---------- */
+.statement {
+  margin: 1.5rem 0 0.9rem;
+  padding: 0.95rem 1.2rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  transition: background-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.statement.kind-meta {
+  background: transparent;
+  border: 1px solid var(--hairline-strong);
+}
+
+.statement.flash-target {
+  background: var(--highlight-flash);
+  box-shadow: 0 0 0 2px var(--accent-underline);
+}
+
+.statement-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.48rem;
+  margin-bottom: 0.55rem;
+}
+
+.kind-badge {
+  display: inline-block;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 0.1rem 0.48rem;
+  border-radius: 4px;
+  background: var(--badge-bg);
+  color: var(--badge-ink);
+  border: 1px solid var(--hairline);
+  vertical-align: 0.06em;
+}
+
+.statement-name {
+  font-weight: 700;
+  font-size: 1.02rem;
+  color: var(--ink);
+}
+
+.stable-id {
+  display: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.76rem;
+  color: var(--muted);
+  margin-left: 0.15rem;
+}
+
+body.show-ids .stable-id {
+  display: inline;
+}
+
+.statement-body > :first-child {
+  margin-top: 0.2rem;
+}
+
+.statement-body > :last-child {
+  margin-bottom: 0;
+}
+
+/* ---------- Proof Block (Quiet Book-like, subtle indent + QED) ---------- */
+.proof-block {
+  margin: 0.65rem 0 1.85rem;
+  padding: 0.2rem 0 0.25rem 1rem;
+  position: relative;
+}
+
+.proof-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+}
+
+.proof-label {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+
+.proof-body > :first-child {
+  margin-top: 0.15rem;
+}
+
+.proof-body > :last-child {
+  margin-bottom: 0;
+}
+
+.proof-qed {
+  text-align: right;
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin-top: 0.35rem;
+  line-height: 1;
+  user-select: none;
+}
+
+/* Step Practice Controls */
+.practice-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 0.75rem;
+}
+
+.pbtn {
+  appearance: none;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  padding: 0.18rem 0.5rem;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.pbtn:hover:not(:disabled) {
+  background: var(--surface-alt);
+}
+
+.pbtn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.pbtn.active {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.practice-status {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  margin-left: 0.2rem;
+}
+
+.step-hidden {
+  display: none !important;
+}
+
+.hint-masked {
+  visibility: hidden;
+}
+
+/* ---------- Calculational Proof Grid & Corner Brackets ---------- */
+.calc-block {
+  margin: 0.85rem 0 1rem;
+  overflow-x: auto;
+  padding: 0.2rem 0;
+}
+
+.calc-grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.85rem;
+  row-gap: 0.22rem;
+  align-items: baseline;
+}
+
+.calc-op {
+  grid-column: 1;
+  text-align: center;
+  font-size: 1.04rem;
+  color: var(--ink);
+  padding-top: 0.08rem;
+  user-select: none;
+}
+
+.calc-expr {
+  grid-column: 2;
+  min-width: 0;
+  font-size: 1.04rem;
+  line-height: 1.6;
+  padding: 0.12rem 0;
+}
+
+.calc-endnote {
+  margin-left: 1.15rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.calc-hint {
+  grid-column: 2;
+  justify-self: start;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0.08rem 0 0.18rem;
+}
+
+.calc-hint-inner {
+  position: relative;
+  display: block;
+  max-width: 100%;
+  padding: 0.1875rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--ink-soft);
+  overflow-wrap: break-word;
+}
+
+.calc-hint-inner::before,
+.calc-hint-inner::after {
+  content: "";
+  position: absolute;
+  width: 0.48em;
+  height: 0.56em;
+  pointer-events: none;
+}
+
+.calc-hint-inner::before {
+  top: 0;
+  left: 0;
+  border-top: 1px solid var(--bracket);
+  border-left: 1px solid var(--bracket);
+}
+
+.calc-hint-inner::after {
+  bottom: 0;
+  right: 0;
+  border-bottom: 1px solid var(--bracket);
+  border-right: 1px solid var(--bracket);
+}
+
+.calc-hint-line {
+  display: block;
+}
+
+/* ---------- Dedicated Inference Rule (\infer) Layout ---------- */
+.math-display {
+  margin: 0.85rem 0;
+  text-align: center;
+  overflow-x: auto;
+  padding: 0.15rem 0;
+  font-size: 1.04rem;
+}
+
+.infer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem 2.6rem;
+  margin: 0.9rem 0;
+}
+
+.infer-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.infer-rule {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 1.04rem;
+  line-height: 1.45;
+}
+
+.infer-prem {
+  padding: 0 0.6rem 0.28rem;
+}
+
+.infer-conc {
+  border-top: 1px solid var(--ink);
+  padding: 0.3rem 0.6rem 0;
+  min-width: 100%;
+  text-align: center;
+}
+
+.infer-double-bar {
+  display: block;
+  width: 100%;
+  height: 4px;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+}
+
+.infer-rule.infer-double .infer-conc {
+  border-top: none;
+  padding-top: 0.24rem;
+}
+
+.infer-label {
+  font-size: 0.82rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* ---------- Native MathML Core Refinements ---------- */
+math {
+  font-family: "STIX Two Math", "STIXGeneral", "Cambria Math", "Latin Modern Math", "Apple Symbols", "Hiragino Mincho ProN", serif;
+  font-size: 1.02em;
+}
+
+math .mml-overline {
+  border-top: 0.065em solid currentColor;
+  padding-top: 0.1em;
+}
+
+.mml-unknown {
+  color: var(--err);
+  background: var(--err-bg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+  padding: 0 0.25em;
+  border-radius: 3px;
+}
+
+/* ---------- Reference Chips / Links ---------- */
+.ref-link {
+  display: inline;
+  background: transparent;
+  padding: 0.02em 0;
+  margin: 0;
+  font: inherit;
+  color: var(--accent);
+  border-bottom: 1px dotted var(--accent-underline);
+  cursor: pointer;
+  border-radius: 2px;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.ref-link:hover,
+.ref-link:focus-visible {
+  background: var(--accent-bg);
+  border-bottom-style: solid;
+  outline: none;
+}
+
+.ref-link.ref-missing {
+  color: var(--err);
+  background: var(--err-bg);
+  border-bottom-color: var(--err);
+}
+
+.ref-note {
+  color: var(--ink-soft);
+}
+
+/* ---------- Reference & DAG Drawer ---------- */
+.drawer-backdrop {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.22);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.drawer-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (min-width: 1200px) {
+  .drawer-backdrop {
+    display: none;
+  }
+}
+
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  width: min(400px, 92vw);
+  background: var(--bg);
+  border-left: 1px solid var(--hairline-strong);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  transform: translateX(102%);
+  transition: transform 0.22s ease;
+}
+
+.drawer.open {
+  transform: translateX(0);
+}
+
+@media (max-width: 680px) {
+  .book-main {
+    padding: 1.5rem 1rem 5rem;
+  }
+  .proof-block {
+    padding-left: 0.65rem;
+  }
+  .calc-grid {
+    column-gap: 0.55rem;
+  }
+  .calc-hint-inner {
+    padding: 0.1875rem 0.625rem;
+  }
+  .calc-endnote {
+    display: inline-flex;
+    align-items: baseline;
+    max-width: 100%;
+    margin-left: 0.65rem;
+    white-space: normal;
+  }
+  .calc-endnote-dash {
+    flex-shrink: 0;
+    white-space: pre;
+  }
+  .calc-endnote-box {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  .drawer {
+    top: auto;
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: 68vh;
+    border-left: none;
+    border-top: 1px solid var(--hairline-strong);
+    border-radius: 12px 12px 0 0;
+    transform: translateY(102%);
+  }
+  .drawer.open {
+    transform: translateY(0);
+  }
+}
+
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.72rem 1rem;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 0.84rem;
+}
+
+.drawer-head-left {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.drawer-title {
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem 1.15rem 1.8rem;
+  font-size: 0.94rem;
+}
+
+.drawer-meta {
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin: 0.15rem 0 0.75rem;
+}
+
+.drawer-card {
+  padding: 0.8rem 0.95rem;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  margin-bottom: 1rem;
+}
+
+.drawer-card > :first-child {
+  margin-top: 0;
+}
+
+.drawer-card > :last-child {
+  margin-bottom: 0;
+}
+
+.drawer-section-title {
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin: 1.15rem 0 0.45rem;
+  letter-spacing: 0.03em;
+}
+
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.dep-chip {
+  appearance: none;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--accent);
+  padding: 0.2rem 0.55rem;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.dep-chip:hover {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+}
+
+.drawer-empty {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 0.25rem 0;
+}
+
+.dag-list {
+  margin: 0.35rem 0 0.8rem;
+  padding-left: 1.2rem;
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+.dag-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin-bottom: 1rem;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+}
+
+.dag-stat {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.dag-stat-num {
+  font-size: 1.18rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.dag-stat-label {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+/* ---------- Global Hide Hints + Individual Tap-to-Peek ---------- */
+.calc-hint-body {
+  display: block;
+  transition: opacity 0.14s ease;
+}
+
+.calc-hint-mask {
+  display: none;
+}
+
+.calc-endnote-box {
+  position: relative;
+  display: inline-block;
+}
+
+.calc-endnote-body {
+  transition: opacity 0.14s ease;
+}
+
+.calc-endnote-mask {
+  display: none;
+}
+
+body.hide-hints .proof-block:not(.practice-active) .calc-hint-inner {
+  min-width: 2.4em;
+  cursor: pointer;
+  border-radius: 3px;
+  transition: background-color 0.14s ease;
+}
+
+body.hide-hints .proof-block:not(.practice-active) .calc-hint-inner:not(.is-peeked):hover,
+body.hide-hints .proof-block:not(.practice-active) .calc-hint-inner:not(.is-peeked):focus-visible {
+  background: var(--surface);
+  outline: none;
+}
+
+body.hide-hints .proof-block:not(.practice-active) .calc-hint-inner:not(.is-peeked) .calc-hint-body {
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+body.hide-hints .proof-block:not(.practice-active) .calc-hint-inner:not(.is-peeked) .calc-hint-mask {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  color: var(--muted);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+  pointer-events: none;
+  user-select: none;
+}
+
+body.hide-hints .proof-block:not(.practice-active) .calc-endnote {
+  cursor: pointer;
+}
+
+body.hide-hints .proof-block:not(.practice-active) .calc-endnote:not(.is-peeked) .calc-endnote-box {
+  min-width: 2.2em;
+  border-bottom: 1px dashed var(--bracket);
+  border-radius: 3px;
+  padding: 0 0.25em;
+  transition: background-color 0.14s ease;
+}
+
+body.hide-hints .proof-block:not(.practice-active) .calc-endnote:not(.is-peeked):hover .calc-endnote-box,
+body.hide-hints .proof-block:not(.practice-active) .calc-endnote:not(.is-peeked):focus-visible .calc-endnote-box {
+  background: var(--surface);
+}
+
+body.hide-hints .proof-block:not(.practice-active) .calc-endnote:not(.is-peeked):focus-visible {
+  outline: none;
+}
+
+body.hide-hints .proof-block:not(.practice-active) .calc-endnote:not(.is-peeked) .calc-endnote-body {
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+body.hide-hints .proof-block:not(.practice-active) .calc-endnote:not(.is-peeked) .calc-endnote-mask {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  color: var(--muted);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 0.76rem;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* ---------- Table of Contents Drawer ---------- */
+.toc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.toc-item {
+  margin: 0.12rem 0;
+}
+
+.toc-link {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-soft);
+  padding: 0.36rem 0.65rem;
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  cursor: pointer;
+  display: block;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.toc-link:hover,
+.toc-link:focus-visible {
+  background: var(--surface);
+  color: var(--ink);
+  outline: none;
+}
+
+.toc-h2 > .toc-link {
+  font-weight: 700;
+  color: var(--ink);
+  margin-top: 0.35rem;
+}
+
+.toc-item:first-child.toc-h2 > .toc-link {
+  margin-top: 0;
+}
+
+.toc-h3 > .toc-link {
+  padding-left: 1.45rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.toc-h3 > .toc-link:hover {
+  color: var(--ink);
+}
+
+.toc-link.active {
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* ---------- v2 Additions: 2-Tier TOC, List Continuations, Cross-Chapter Chips ---------- */
+.li-cont {
+  margin: 0.35rem 0 0.2rem;
+}
+
+.book-main li > .math-display {
+  margin: 0.5rem 0 0.55rem;
+}
+
+/* ---------- Cross-Chapter Law & ID Search in TOC Drawer ---------- */
+.toc-search-wrap {
+  position: relative;
+  margin: 0 0 0.85rem;
+}
+
+.toc-search-input {
+  width: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 0.44rem 2rem 0.44rem 0.7rem;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 0.84rem;
+  line-height: 1.35;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.toc-search-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--bg);
+}
+
+.toc-search-input::placeholder {
+  color: var(--muted);
+}
+
+.toc-search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.toc-search-clear {
+  position: absolute;
+  top: 50%;
+  right: 0.35rem;
+  transform: translateY(-50%);
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 4px;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toc-search-clear:hover {
+  background: var(--surface-alt);
+  color: var(--ink);
+}
+
+.toc-search-count {
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin: 0 0 0.55rem;
+}
+
+.toc-search-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+}
+
+.toc-search-btn {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 0.45rem 0.65rem;
+  font: inherit;
+  cursor: pointer;
+  display: block;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.toc-search-btn:hover,
+.toc-search-btn:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  outline: none;
+}
+
+.toc-search-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.45rem;
+  margin-bottom: 0.12rem;
+}
+
+.toc-search-kind {
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--badge-ink);
+  background: var(--badge-bg);
+  padding: 0.05rem 0.38rem;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.toc-search-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toc-search-name {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.toc-search-meta {
+  display: block;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-top: 0.12rem;
+}
+
+.toc-group-label {
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+  margin: 0.1rem 0 0.45rem;
+}
+
+.toc-chapters {
+  list-style: none;
+  margin: 0 0 0.95rem;
+  padding: 0 0 0.85rem;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.toc-chapter-item {
+  margin: 0.16rem 0;
+}
+
+.toc-chapter-btn {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-soft);
+  padding: 0.4rem 0.65rem;
+  font: inherit;
+  font-size: 0.89rem;
+  line-height: 1.42;
+  cursor: pointer;
+  display: block;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.toc-chapter-btn:hover,
+.toc-chapter-btn:focus-visible {
+  background: var(--surface);
+  color: var(--ink);
+  outline: none;
+}
+
+.toc-chapter-btn.active {
+  background: var(--accent-bg);
+  border-color: var(--accent-underline);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.toc-chapter-part {
+  display: block;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--muted);
+  margin-bottom: 0.08rem;
+}
+
+.dep-chip-ch {
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 0.71rem;
+  color: var(--muted);
+  margin-left: 0.35rem;
+}
+
+.dag-chapters-note {
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin: 0 0 0.85rem;
+}
+
+/* ---------- Cover Page & Inline Chapter Links ---------- */
+.chapter-link {
+  display: inline;
+  background: transparent;
+  padding: 0.04em 0;
+  margin: 0;
+  font: inherit;
+  color: var(--accent);
+  border-bottom: 1px dotted var(--accent-underline);
+  cursor: pointer;
+  border-radius: 2px;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.chapter-link:hover,
+.chapter-link:focus-visible {
+  background: var(--accent-bg);
+  border-bottom-style: solid;
+  outline: none;
+}
+
+.book-main.is-cover {
+  padding-top: 2.8rem;
+}
+
+.book-main.is-cover h1 {
+  font-size: 2rem;
+  margin-bottom: 1.25rem;
+}
+
+/* ---------- Print Support ---------- */
+@media print {
+  :root,
+  html[data-theme="paper"],
+  html[data-theme="sepia"],
+  html[data-theme="ink"] {
+    --bg: #ffffff;
+    --surface: #fafafa;
+    --surface-alt: #f2f2f2;
+    --ink: #000000;
+    --ink-soft: #222222;
+    --muted: #444444;
+    --hairline: #cccccc;
+    --hairline-strong: #888888;
+    --bracket: #555555;
+    --accent: #000000;
+    --accent-underline: transparent;
+    --badge-bg: #eeeeee;
+    --badge-ink: #111111;
+  }
+
+  .topbar,
+  .practice-bar,
+  .drawer,
+  .drawer-backdrop,
+  .code-copy-btn,
+  .demo-actions,
+  .demo-overlay,
+  .demo-hud,
+  .demo-fallback-guide {
+    display: none !important;
+  }
+
+  .book-main {
+    max-width: none;
+    margin: 0 !important;
+    padding: 0;
+  }
+
+  .step-hidden {
+    display: revert !important;
+  }
+
+  .hint-masked {
+    visibility: visible !important;
+  }
+
+  .calc-hint-body,
+  .calc-endnote-body {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+
+  .calc-hint-mask,
+  .calc-endnote-mask {
+    display: none !important;
+  }
+
+  .calc-endnote-box {
+    border-bottom: none !important;
+  }
+
+  .statement,
+  .proof-block,
+  .code-block,
+  .demo-frame,
+  blockquote {
+    break-inside: avoid;
+  }
+}
