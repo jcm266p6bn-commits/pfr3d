@@ -14,7 +14,7 @@ window.BookEngine.registerChapter("cover", "en", [
   "",
   "### Preparation (Skippable Reference Toolkit)",
   "",
-  "* **Chapter 0: A Toolkit for Calculational Reasoning and Predicate Logic** *(Planned)* — Corner-bracket proofs and dot application `f.x`, seven-axiom two-rule propositional calculus, first-order logic and equality, Eindhoven general quantifiers, and a minimal unit on partial orders and Galois connections.",
+  "* **[Chapter 0: A Toolkit for Calculational Reasoning and Predicate Logic](#ch=part0_ch00)** — Corner-bracket proofs and dot application `f.x`, seven-axiom two-rule propositional calculus, first-order logic and equality, Eindhoven general quantifiers, and a minimal unit on partial orders and Galois connections.",
   "",
   "### Part 1: Algebra of Relations and Data-Parallel Computation (Allegory & BMF)",
   "",
