@@ -743,6 +743,7 @@
 
     function parseAtom() {
       if (pos >= tokens.length) return "<mrow></mrow>";
+      const idx = pos;
       const t = tokens[pos++];
 
       if (t.type === "lbrace") return parseSequence(true);
@@ -762,7 +763,12 @@
         let extra = "";
         if (t.val === ".") extra = ' lspace="0.06em" rspace="0.06em"';
         else if (t.val === "::") extra = ' lspace="0.22em" rspace="0.22em"';
-        else if (t.val === "!") extra = ' lspace="0em" rspace="0.16em"';
+        else if (t.val === "!") {
+          const prev = idx > 0 ? tokens[idx - 1] : null;
+          extra = (prev && prev.type === "op" && prev.val === "∃")
+            ? ' lspace="0em" rspace="0.16em"'
+            : ' lspace="0em" rspace="0em"';
+        }
         else if (t.val === "⟺" || t.val === "⟹" || t.val === "⟸" || t.val === "⟷" || t.val === "⟶" || t.val === "⟵") {
           extra = ' stretchy="false"';
         }

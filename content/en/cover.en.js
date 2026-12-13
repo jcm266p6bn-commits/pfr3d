@@ -19,7 +19,7 @@ window.BookEngine.registerChapter("cover", "en", [
   "### Part 1: Algebra of Relations and Data-Parallel Computation (Allegory & BMF)",
   "",
   "* **[Chapter 1: Starting from a Plain Allegory](#ch=part1_ch01)** — Composition, meet, monotonicity, converse, the modular and dual modular laws, kernels and images, function shunting, coreflexives, Magic Squares, and point-free calculation.",
-  "* **Chapter 2: Adding Initial Algebras and PER Splitting** *(Planned)* — Products, coproducts, the product relator (relational splits $\\langle R, S \\rangle$), initial algebras, PER splitting ($\\mathbb{N} \\to \\mathbb{Z} \\to \\mathbb{Q}$), BMF homomorphism and catamorphism fusion laws, and parallel prefix `scan` mapped to GPU workgroups.",
+  "* **[Chapter 2: Adding Initial Algebras and PER Splitting](#ch=part1_ch02)** — Unit object $1$, the product relator (relational splits $\\langle R, S \\rangle$), coproducts, exponentials $B^A$, initial algebras, PER splitting ($\\mathbb{N} \\to \\mathbb{Z} \\to \\mathbb{Q}$), the BMF homomorphism and catamorphism fusion laws, Blelloch parallel prefix `scan`, and finite hylomorphisms mapped to GPU data-parallel computation.",
   "",
   "### Part 2: Projective & Conformal Geometric Algebra and Static Physics (Rational Stage: PGA $\\hookrightarrow$ CGA)",
   "",
@@ -57,4 +57,4 @@ window.BookEngine.registerChapter("cover", "en", [
   "* **Navigation, search, language, and themes**: Open **Contents** in the top-left to switch chapters or sections, or **search laws and IDs across all chapters** from the search box at the top. Use **`JA | EN`** to switch between Japanese and English while keeping your current chapter and scroll position, and **`Paper / Sepia / Ink`** to change the color theme.",
   "* **Automatic DAG verification**: Click the **`DAG`** badge in the top-right to inspect the global cross-chapter dependency report (checking for undefined, forward, and cyclic references), and toggle **Show IDs** to display stable IDs (e.g., `[PGA.StudyInv]`).",
   "* **Running WebGPU live demos**: Interactive demos execute the exact WGSL Compute Shaders generated and verified by the Haskell EDSL. Because WebGPU requires a Secure Context, demos run over **HTTPS (GitHub Pages) or a local server (e.g., `python3 -m http.server`)** in WebGPU-capable browsers; when opened via `file://`, on unsupported browsers, or in print, static previews are shown cleanly."
-], {"label": "Cover", "part": "", "isCover": true});
+]);

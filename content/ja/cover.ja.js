@@ -19,7 +19,7 @@ window.BookEngine.registerChapter("cover", "ja", [
   "### 第1部 関係の代数とデータ並列計算（Allegory & BMF）",
   "",
   "* **[第1章 素の Allegory から出発する](#ch=part1_ch01)** — 合成・交わり・単調律・逆関係・モジュラー律、双対モジュラー律、核と像、関数の移項律、Coreflexive、Magic Square、ポイントフリー計算。",
-  "* **第2章 始代数と PER 分裂の追加**（執筆予定） — 積・余積・Product Relator（関係分割 $\\langle R, S \\rangle$）・始代数と PER 分裂（$\\mathbb{N} \\to \\mathbb{Z} \\to \\mathbb{Q}$）、BMF 準同型定理・カタモーフィズム融合律・並列 `scan` と GPU データ並列計算の対応。",
+  "* **[第2章 始代数と PER 分裂の追加](#ch=part1_ch02)** — 単位対象 $1$・Product Relator（関係分割 $\\langle R, S \\rangle$）・余積・指数対象 $B^A$・始代数と PER 分裂（$\\mathbb{N} \\to \\mathbb{Z} \\to \\mathbb{Q}$）、BMF 準同型定理・カタモーフィズム融合律・Blelloch 並列 `scan`・有限ハイロモーフィズムと GPU データ並列計算の対応。",
   "",
   "### 第2部 射影・共形幾何代数と静的物理（有理・射影段階：PGA $\\hookrightarrow$ CGA）",
   "",
