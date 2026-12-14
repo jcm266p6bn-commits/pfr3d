@@ -164,14 +164,14 @@ fn motor_rev(m: Motor) -> Motor {
 // @PGA.DefRat: Geometric product of 8-component PGA Motors (SoA ABI)
 fn motor_mul(a: Motor, b: Motor) -> Motor {
     return Motor(
-        vec4<f32>(((((a.q0.x * b.q0.x) - (a.q0.w * b.q0.w)) - (a.q0.z * b.q0.z)) - (a.q0.y * b.q0.y)), ((((a.q0.x * b.q0.y) + (a.q0.w * b.q0.z)) - (a.q0.z * b.q0.w)) + (a.q0.y * b.q0.x)), (-((((a.q0.w * b.q0.y) - (a.q0.x * b.q0.z)) - (a.q0.z * b.q0.x)) - (a.q0.y * b.q0.w))), ((((a.q0.x * b.q0.w) + (a.q0.w * b.q0.x)) + (a.q0.z * b.q0.y)) - (a.q0.y * b.q0.z))),
-        vec4<f32>(((((((((a.q0.x * b.q1.x) + (a.q1.x * b.q0.x)) - (a.q1.y * b.q0.w)) + (a.q0.w * b.q1.y)) + (a.q1.z * b.q0.z)) - (a.q0.z * b.q1.z)) - (a.q0.y * b.q1.w)) - (a.q1.w * b.q0.y)), ((((((((a.q0.x * b.q1.y) + (a.q1.x * b.q0.w)) + (a.q1.y * b.q0.x)) - (a.q0.w * b.q1.x)) - (a.q1.z * b.q0.y)) - (a.q0.z * b.q1.w)) + (a.q0.y * b.q1.z)) - (a.q1.w * b.q0.z)), ((((((((a.q0.x * b.q1.z) - (a.q1.x * b.q0.z)) + (a.q1.y * b.q0.y)) - (a.q0.w * b.q1.w)) + (a.q1.z * b.q0.x)) + (a.q0.z * b.q1.x)) - (a.q0.y * b.q1.y)) - (a.q1.w * b.q0.w)), ((((((((a.q0.x * b.q1.w) + (a.q1.x * b.q0.y)) + (a.q1.y * b.q0.z)) + (a.q0.w * b.q1.z)) + (a.q1.z * b.q0.w)) + (a.q0.z * b.q1.y)) + (a.q0.y * b.q1.x)) + (a.q1.w * b.q0.x)))
+        vec4<f32>(((((a.q0.x * b.q0.x) - (a.q0.w * b.q0.w)) - (a.q0.y * b.q0.y)) - (a.q0.z * b.q0.z)), ((((a.q0.w * b.q0.z) + (a.q0.x * b.q0.y)) + (a.q0.y * b.q0.x)) - (a.q0.z * b.q0.w)), (-((((a.q0.w * b.q0.y) - (a.q0.x * b.q0.z)) - (a.q0.y * b.q0.w)) - (a.q0.z * b.q0.x))), ((((a.q0.w * b.q0.x) + (a.q0.x * b.q0.w)) + (a.q0.z * b.q0.y)) - (a.q0.y * b.q0.z))),
+        vec4<f32>(((((((((a.q0.w * b.q1.y) + (a.q0.x * b.q1.x)) + (a.q1.x * b.q0.x)) + (a.q1.z * b.q0.z)) - (a.q0.y * b.q1.w)) - (a.q0.z * b.q1.z)) - (a.q1.w * b.q0.y)) - (a.q1.y * b.q0.w)), ((((((((a.q0.x * b.q1.y) + (a.q0.y * b.q1.z)) + (a.q1.x * b.q0.w)) + (a.q1.y * b.q0.x)) - (a.q0.w * b.q1.x)) - (a.q0.z * b.q1.w)) - (a.q1.w * b.q0.z)) - (a.q1.z * b.q0.y)), ((((((((a.q0.x * b.q1.z) + (a.q0.z * b.q1.x)) + (a.q1.y * b.q0.y)) + (a.q1.z * b.q0.x)) - (a.q0.w * b.q1.w)) - (a.q0.y * b.q1.y)) - (a.q1.w * b.q0.w)) - (a.q1.x * b.q0.z)), ((((((((a.q0.w * b.q1.z) + (a.q0.x * b.q1.w)) + (a.q0.y * b.q1.x)) + (a.q0.z * b.q1.y)) + (a.q1.w * b.q0.x)) + (a.q1.x * b.q0.y)) + (a.q1.y * b.q0.z)) + (a.q1.z * b.q0.w)))
     );
 }
 
 // @PGA.StudyInv(1): Study norm M M~ = a + b I
 fn study_norm(m: Motor) -> vec2<f32> {
-    return vec2<f32>((((m.q0.x * m.q0.x) + (m.q0.y * m.q0.y)) + ((m.q0.z * m.q0.z) + (m.q0.w * m.q0.w))), (2.0 * ((m.q0.x * m.q1.w) - (((m.q0.y * m.q1.x) + (m.q0.z * m.q1.y)) + (m.q0.w * m.q1.z)))));
+    return vec2<f32>(((((m.q0.w * m.q0.w) + (m.q0.x * m.q0.x)) + (m.q0.y * m.q0.y)) + (m.q0.z * m.q0.z)), (2.0 * ((((m.q0.x * m.q1.w) - (m.q0.w * m.q1.z)) - (m.q0.y * m.q1.x)) - (m.q0.z * m.q1.y))));
 }
 
 // @PGA.StudyInv(2): Square-root-free Study inverse (a + b I)^{-1} = 1/a - (b/a^2) I
@@ -182,10 +182,10 @@ fn study_inv(ab: vec2<f32>) -> vec2<f32> {
 
 // @PGA.StudyInv(3): Square-root-free rational Study projection M (1 - (b/(2a)) I)
 fn study_project(m: Motor) -> Motor {
-    let t0: f32 = ((2.0 * ((m.q0.x * m.q1.w) - (((m.q0.y * m.q1.x) + (m.q0.z * m.q1.y)) + (m.q0.w * m.q1.z)))) / (2.0 * (((m.q0.x * m.q0.x) + (m.q0.y * m.q0.y)) + ((m.q0.z * m.q0.z) + (m.q0.w * m.q0.w)))));
+    let t0: f32 = ((2.0 * ((((m.q0.x * m.q1.w) - (m.q0.w * m.q1.z)) - (m.q0.y * m.q1.x)) - (m.q0.z * m.q1.y))) / (2.0 * ((((m.q0.w * m.q0.w) + (m.q0.x * m.q0.x)) + (m.q0.y * m.q0.y)) + (m.q0.z * m.q0.z))));
     return Motor(
         vec4<f32>(m.q0.x, m.q0.y, m.q0.z, m.q0.w),
-        vec4<f32>((m.q1.x + (t0 * m.q0.y)), (m.q1.y + (t0 * m.q0.z)), (m.q1.z + (t0 * m.q0.w)), (m.q1.w - (t0 * m.q0.x)))
+        vec4<f32>((m.q1.x + (m.q0.y * t0)), (m.q1.y + (m.q0.z * t0)), (m.q1.z + (m.q0.w * t0)), (m.q1.w - (m.q0.x * t0)))
     );
 }
 
@@ -197,21 +197,18 @@ fn cayley_step(db: Bivector) -> Motor {
     let t3: f32 = (t2 * t2);
     let t4: f32 = (0.25 * db.e.z);
     let t5: f32 = (t4 * t4);
-    let t6: f32 = (1.0 / ((1.0 + t1) + (t3 + t5)));
-    let t7: f32 = (((1.0 - t5) - t3) - t1);
-    let t8: f32 = ((((t4 * t2) - t0) - (t2 * t4)) - t0);
-    let t9: f32 = (((t2 + (t4 * t0)) + t2) - (t0 * t4));
-    let t10: f32 = ((((-t4) - t4) + (t2 * t0)) - (t0 * t2));
-    let t11: f32 = (0.25 * db.i.x);
-    let t12: f32 = (0.25 * db.i.y);
-    let t13: f32 = (0.25 * db.i.z);
-    let t14: f32 = (t0 * t11);
-    let t15: f32 = (t2 * t12);
-    let t16: f32 = (t4 * t13);
-    let t17: f32 = ((2.0 * ((t14 + t15) + t16)) * (t6 * t6));
+    let t6: f32 = (((1.0 - t1) - t3) - t5);
+    let t7: f32 = (1.0 / (((1.0 + t1) + t3) + t5));
+    let t8: f32 = (0.5 * db.e.x);
+    let t9: f32 = (0.5 * db.e.y);
+    let t10: f32 = (0.5 * db.e.z);
+    let t11: f32 = (t0 * (0.25 * db.i.x));
+    let t12: f32 = (t2 * (0.25 * db.i.y));
+    let t13: f32 = (t4 * (0.25 * db.i.z));
+    let t14: f32 = ((2.0 * ((t11 + t12) + t13)) * (t7 * t7));
     return Motor(
-        vec4<f32>((t6 * t7), (t6 * t8), (-(t6 * t9)), (t6 * t10)),
-        vec4<f32>(((t6 * ((((((-t11) - t11) - (t12 * t4)) + (t4 * t12)) + (t13 * t2)) - (t2 * t13))) - (t17 * t8)), ((t6 * ((((((t11 * t4) - t12) - t12) - (t4 * t11)) - (t13 * t0)) + (t0 * t13))) + (t17 * t9)), ((t6 * ((((((-t13) - (t11 * t2)) + (t12 * t0)) - t13) + (t2 * t11)) - (t0 * t12))) - (t17 * t10)), ((t6 * ((((((t11 * t0) + (t12 * t2)) + t16) + (t13 * t4)) + t15) + t14)) + (t17 * t7)))
+        vec4<f32>((t6 * t7), (-(t8 * t7)), (-(t9 * t7)), (-(t10 * t7))),
+        vec4<f32>(((t8 * t14) - ((0.5 * db.i.x) * t7)), ((t9 * t14) - ((0.5 * db.i.y) * t7)), ((t10 * t14) - ((0.5 * db.i.z) * t7)), (((((2.0 * t11) + (2.0 * t12)) + (2.0 * t13)) * t7) + (t6 * t14)))
     );
 }
 
@@ -219,79 +216,83 @@ fn cayley_step(db: Bivector) -> Motor {
 fn make_translator(t: vec3<f32>) -> Motor {
     return Motor(
         vec4<f32>(1.0, 0.0, 0.0, 0.0),
-        vec4<f32>((-0.5 * t.x), (-0.5 * t.y), (-0.5 * t.z), 0.0)
+        vec4<f32>((-(0.5 * t.x)), (-(0.5 * t.y)), (-(0.5 * t.z)), 0.0)
     );
 }
 
 // @PGA.MotorPreserv: Sandwich action M P M~ on a unit 3D point (zero divisions, zero 4x4 matrices)
 fn unit_motor_apply_point(m: Motor, p: vec3<f32>) -> vec3<f32> {
-    let t0: f32 = ((((m.q0.w * p.z) + (m.q0.z * p.y)) + (m.q0.y * p.x)) - m.q1.w);
-    let t1: f32 = (((m.q1.z - (m.q0.x * p.z)) - (m.q0.z * p.x)) + (m.q0.y * p.y));
-    let t2: f32 = ((((m.q0.x * p.y) - m.q1.y) - (m.q0.w * p.x)) + (m.q0.y * p.z));
-    let t3: f32 = (((m.q1.x - (m.q0.x * p.x)) - (m.q0.w * p.y)) + (m.q0.z * p.z));
-    return vec3<f32>((-((((((((m.q0.y * m.q1.w) - (t0 * m.q0.y)) - (m.q0.z * m.q1.z)) - (t1 * m.q0.z)) + (m.q0.w * m.q1.y)) - (t2 * m.q0.w)) + (t3 * m.q0.x)) + (m.q0.x * m.q1.x))), ((((((((t0 * m.q0.z) - (m.q0.y * m.q1.z)) - (m.q0.z * m.q1.w)) - (t1 * m.q0.y)) + (m.q0.w * m.q1.x)) + (t2 * m.q0.x)) + (t3 * m.q0.w)) - (m.q0.x * m.q1.y)), (-((((((((-(t0 * m.q0.w)) - (m.q0.y * m.q1.y)) + (m.q0.z * m.q1.x)) + (t1 * m.q0.x)) + (m.q0.w * m.q1.w)) + (t2 * m.q0.y)) + (t3 * m.q0.z)) + (m.q0.x * m.q1.z))));
+    let t0: f32 = (((m.q1.x + (m.q0.z * p.z)) - (m.q0.w * p.y)) - (m.q0.x * p.x));
+    let t1: f32 = ((((m.q0.x * p.y) + (m.q0.y * p.z)) - m.q1.y) - (m.q0.w * p.x));
+    let t2: f32 = ((((m.q0.w * p.z) + (m.q0.y * p.x)) + (m.q0.z * p.y)) - m.q1.w);
+    let t3: f32 = (((m.q1.z + (m.q0.y * p.y)) - (m.q0.x * p.z)) - (m.q0.z * p.x));
+    return vec3<f32>((-((((((((m.q0.w * m.q1.y) + (m.q0.x * m.q1.x)) + (m.q0.x * t0)) + (m.q0.y * m.q1.w)) - (m.q0.w * t1)) - (m.q0.y * t2)) - (m.q0.z * m.q1.z)) - (m.q0.z * t3))), ((((((((m.q0.w * m.q1.x) + (m.q0.w * t0)) + (m.q0.x * t1)) + (m.q0.z * t2)) - (m.q0.x * m.q1.y)) - (m.q0.y * m.q1.z)) - (m.q0.y * t3)) - (m.q0.z * m.q1.w)), (-((((((((m.q0.w * m.q1.w) + (m.q0.x * m.q1.z)) + (m.q0.x * t3)) + (m.q0.y * t1)) + (m.q0.z * m.q1.x)) + (m.q0.z * t0)) - (m.q0.w * t2)) - (m.q0.y * m.q1.y))));
 }
 
 // @PGA.Incidence(2): Signed incidence (Pi v P)_0 = a x + b y + c z + d
 fn plane_join_unit_point(pl: vec4<f32>, p: vec3<f32>) -> f32 {
-    return ((((pl.z * p.z) + (pl.y * p.y)) + (pl.x * p.x)) + pl.w);
+    return (((pl.w + (p.x * pl.x)) + (p.y * pl.y)) + (p.z * pl.z));
 }
 
 // @PGA.ClipEdge & @PGA.Clip: Lex-normalized shared-edge clip pnorm((P_min v P_max) ^ Pi) + weight w_b
 fn clip_edge_pt(pl: vec4<f32>, pa: vec3<f32>, pb: vec3<f32>) -> vec4<f32> {
     let b0: bool = ((pb.x < pa.x) || ((pb.x == pa.x) && ((pb.y < pa.y) || ((pb.y == pa.y) && (pb.z < pa.z)))));
-    let t1: f32 = select(pa.x, pb.x, b0);
-    let t2: f32 = select(pb.z, pa.z, b0);
-    let t3: f32 = select(pa.z, pb.z, b0);
-    let t4: f32 = select(pb.x, pa.x, b0);
-    let t5: f32 = ((t1 * t2) - (t3 * t4));
-    let t6: f32 = select(pb.y, pa.y, b0);
-    let t7: f32 = select(pa.y, pb.y, b0);
-    let t8: f32 = ((t1 * t6) - (t7 * t4));
-    let t9: f32 = (t4 - t1);
-    let t10: f32 = (t2 - t3);
-    let t11: f32 = (t6 - t7);
-    let t12: f32 = (1.0 / (((t10 * pl.z) + (t11 * pl.y)) + (t9 * pl.x)));
-    let t13: f32 = ((t7 * t2) - (t3 * t6));
-    let t14: f32 = ((((pl.z * t3) + (pl.y * t7)) + (pl.x * t1)) + pl.w);
-    let t15: f32 = ((((pl.z * t2) + (pl.y * t6)) + (pl.x * t4)) + pl.w);
-    let t16: f32 = (1.0 / (t15 - t14));
-    let t17: f32 = select((-(t14 * t16)), (t15 * t16), b0);
-    return vec4<f32>((-((((-(t5 * pl.z)) - (t8 * pl.y)) + (t9 * pl.w)) * t12)), ((((t13 * pl.z) - (t8 * pl.x)) - (t11 * pl.w)) * t12), (-((((t13 * pl.y) + (t5 * pl.x)) + (t10 * pl.w)) * t12)), t17);
+    let t1: f32 = select(pb.x, pa.x, b0);
+    let t2: f32 = select(pa.x, pb.x, b0);
+    let t3: f32 = (t1 - t2);
+    let t4: f32 = select(pb.y, pa.y, b0);
+    let t5: f32 = select(pa.y, pb.y, b0);
+    let t6: f32 = ((t4 * t2) - (t1 * t5));
+    let t7: f32 = select(pb.z, pa.z, b0);
+    let t8: f32 = select(pa.z, pb.z, b0);
+    let t9: f32 = ((t7 * t2) - (t1 * t8));
+    let t10: f32 = (t4 - t5);
+    let t11: f32 = (t7 - t8);
+    let t12: f32 = (1.0 / (((pl.x * t3) + (pl.y * t10)) + (pl.z * t11)));
+    let t13: f32 = ((t7 * t5) - (t4 * t8));
+    let t14: f32 = (pl.x * t2);
+    let t15: f32 = (pl.y * t5);
+    let t16: f32 = (pl.z * t8);
+    let t17: f32 = (pl.x * t1);
+    let t18: f32 = (pl.y * t4);
+    let t19: f32 = (pl.z * t7);
+    let t20: f32 = (1.0 / (((((t17 + t18) + t19) - t14) - t15) - t16));
+    let t21: f32 = select((-((((pl.w + t14) + t15) + t16) * t20)), ((((pl.w + t17) + t18) + t19) * t20), b0);
+    return vec4<f32>((-((((pl.w * t3) - (pl.y * t6)) - (pl.z * t9)) * t12)), ((((pl.z * t13) - (pl.w * t10)) - (pl.x * t6)) * t12), (-((((pl.w * t11) + (pl.x * t9)) + (pl.y * t13)) * t12)), t21);
 }
 
 // @PGA.ProjAABB: Matrix-free perspective projection pnorm((O v P) ^ Pi_img)
 fn proj_image_point(p: vec3<f32>, focal: f32) -> vec2<f32> {
     let t0: f32 = (1.0 / p.z);
-    return vec2<f32>(((p.x * focal) * t0), ((p.y * focal) * t0));
+    return vec2<f32>(((focal * p.x) * t0), ((focal * p.y) * t0));
 }
 
 // @PGA.CullEdgeDef: 6x signed tetrahedron volume V_tet = (O v P_0 v P_1 v P_2)_0
 fn tetra_vol(p0: vec3<f32>, p1: vec3<f32>, p2: vec3<f32>) -> f32 {
-    return (((((p0.z * p1.x) - (p0.x * p1.z)) * p2.y) - (((p0.y * p1.x) - (p0.x * p1.y)) * p2.z)) - (((p0.z * p1.y) - (p0.y * p1.z)) * p2.x));
+    return (((p2.y * ((p0.z * p1.x) - (p0.x * p1.z))) - (p2.x * ((p0.z * p1.y) - (p0.y * p1.z)))) - (p2.z * ((p0.y * p1.x) - (p0.x * p1.y))));
 }
 
 // @PGA.CullEdgeDef: Lex-normalized edge plane Pi_{ij} = O v P_i v P_j (bit-exact Pi_{ji} = -Pi_{ij})
 fn edge_plane_ordered(pa: vec3<f32>, pb: vec3<f32>) -> vec4<f32> {
     let b0: bool = ((pb.x < pa.x) || ((pb.x == pa.x) && ((pb.y < pa.y) || ((pb.y == pa.y) && (pb.z < pa.z)))));
-    let t1: f32 = select(pa.z, pb.z, b0);
-    let t2: f32 = select(pb.y, pa.y, b0);
-    let t3: f32 = select(pa.y, pb.y, b0);
-    let t4: f32 = select(pb.z, pa.z, b0);
+    let t1: f32 = select(pb.y, pa.y, b0);
+    let t2: f32 = select(pa.z, pb.z, b0);
+    let t3: f32 = select(pb.z, pa.z, b0);
+    let t4: f32 = select(pa.y, pb.y, b0);
     let t5: f32 = ((t1 * t2) - (t3 * t4));
     let t6: f32 = select((-t5), t5, b0);
     let t7: f32 = select(pb.x, pa.x, b0);
     let t8: f32 = select(pa.x, pb.x, b0);
-    let t9: f32 = ((t1 * t7) - (t8 * t4));
+    let t9: f32 = ((t7 * t2) - (t3 * t8));
     let t10: f32 = select(t9, (-t9), b0);
-    let t11: f32 = ((t3 * t7) - (t8 * t2));
+    let t11: f32 = ((t7 * t4) - (t1 * t8));
     let t12: f32 = select((-t11), t11, b0);
     return vec4<f32>(t6, t10, t12, 0.0);
 }
 
 // @PGA.CullEdgeDef: Linear edge coefficients (a, b, c) for E(x, y) = (Pi v X(x, y))_0
 fn edge_coeffs(pl: vec4<f32>, focal: f32) -> vec3<f32> {
-    return vec3<f32>(pl.x, pl.y, ((pl.z * focal) + pl.w));
+    return vec3<f32>(pl.x, pl.y, (pl.w + (focal * pl.z)));
 }
 
 // @PGA.TopLeft: Exact Top-Left inclusion predicate (zero cracks, zero double-draw)
@@ -369,11 +370,15 @@ fn cs_clip_project(@builtin(global_invocation_id) gid: vec3<u32>) {
     let zNear = uFrame.viewport.w;
     let piNear = vec4<f32>(0.0, 0.0, 1.0, -zNear);
 
-    // Build unit Motor M = T(0, 0, objZ) * cayley_4step(B) (strict M M~ = 1)
-    let screwB = Bivector(uFrame.screwE.xyz, uFrame.screwI.xyz);
-    let mScrew = cayley_4step(screwB);
+    // Build strictly unit Motor M = T(0, 0, objZ) * M_tilt * U_4(spinYaw * e31 + screwI)
+    // Separating fixed tilt from the primary Cayley screw axis guarantees seamless
+    // 360-degree wraparound at spinYaw = +/-16*tan(pi/16) (~ +/-3.1826) with zero jump.
+    let tiltB  = Bivector(vec3<f32>(uFrame.screwE.x, 0.0, uFrame.screwE.z), vec3<f32>(0.0, 0.0, 0.0));
+    let mTilt  = cayley_step(tiltB);
+    let spinB  = Bivector(vec3<f32>(0.0, uFrame.screwE.y, 0.0), uFrame.screwI.xyz);
+    let mSpin  = cayley_4step(spinB);
     let mTrans = make_translator(vec3<f32>(0.0, 0.0, uFrame.screwI.w));
-    let mObj   = motor_mul(mTrans, mScrew);
+    let mObj   = motor_mul(mTrans, motor_mul(mTilt, mSpin));
 
     let idx = SCENE_INDICES[tid];
     let faceId = f32(idx.w);
@@ -493,8 +498,9 @@ fn fs_pga_raster(@builtin(position) fragPos: vec4<f32>) -> @location(0) vec4<f32
         if (state < 0.5) {
             continue;
         }
-        // AABB early reject (@PGA.ProjAABB)
-        if (px < tri.aabb.x || px > tri.aabb.z || py < tri.aabb.y || py > tri.aabb.w) {
+        // AABB early reject (@PGA.ProjAABB) with conservative 1px FP32 guard
+        // so rounding in 1.0/p.z never clips pixels owned by @PGA.TopLeft.
+        if (px < tri.aabb.x - pxScale || px > tri.aabb.z + pxScale || py < tri.aabb.y - pxScale || py > tri.aabb.w + pxScale) {
             continue;
         }
         // @PGA.EdgeFun: Fixed-order evaluation of 3 linear edge functions

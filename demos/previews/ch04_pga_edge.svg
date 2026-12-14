@@ -29,16 +29,16 @@
     <!-- Right-handed camera image-plane axes (+e1 right, +e2 down) -->
     <line x1="42" y1="275" x2="616" y2="275" stroke="#d2cbbd" stroke-width="1.2" stroke-dasharray="4 4"/>
     <line x1="330" y1="36" x2="330" y2="504" stroke="#d2cbbd" stroke-width="1.2" stroke-dasharray="4 4"/>
-    <polygon points="299.01,439.04 218.73,333.47 179.08,199.19" fill="rgb(110,118,132)" fill-opacity="0.86" stroke="#2c3138" stroke-width="1.1" stroke-linejoin="round"/>
-    <polygon points="274.50,285.41 179.08,199.19 327.54,155.65" fill="rgb(188,144,83)" fill-opacity="0.86" stroke="#2c3138" stroke-width="1.1" stroke-linejoin="round"/>
-    <polygon points="428.59,347.50 299.01,439.04 274.50,285.41" fill="rgb(173,181,131)" fill-opacity="0.86" stroke="#2c3138" stroke-width="1.1" stroke-linejoin="round"/>
-    <polygon points="451.30,204.30 274.50,285.41 327.54,155.65" fill="rgb(195,187,119)" fill-opacity="0.86" stroke="#2c3138" stroke-width="1.1" stroke-linejoin="round"/>
-    <polygon points="451.30,204.30 428.59,347.50 274.50,285.41" fill="rgb(195,187,119)" fill-opacity="0.86" stroke="#2c3138" stroke-width="1.1" stroke-linejoin="round"/>
-    <polygon points="274.50,285.41 299.01,439.04 179.08,199.19" fill="rgb(165,138,95)" fill-opacity="0.86" stroke="#2c3138" stroke-width="1.1" stroke-linejoin="round"/>
-    <polygon points="356.68,314.45 406.54,296.41 348.82,384.88" fill="rgb(175,142,146)" fill-opacity="0.86" stroke="#2c3138" stroke-width="1.1" stroke-linejoin="round"/>
-    <polygon points="457.90,393.77 397.06,392.35 348.82,384.88" fill="rgb(165,138,95)" fill-opacity="0.86" stroke="#2c3138" stroke-width="1.1" stroke-linejoin="round"/>
-    <polygon points="445.55,319.53 457.90,393.77 406.54,296.41" fill="rgb(192,189,155)" fill-opacity="0.86" stroke="#2c3138" stroke-width="1.1" stroke-linejoin="round"/>
-    <polygon points="457.90,393.77 348.82,384.88 406.54,296.41" fill="rgb(230,162,109)" fill-opacity="0.86" stroke="#2c3138" stroke-width="1.1" stroke-linejoin="round"/>
+    <polygon points="264.61,432.80 197.99,308.37 205.32,164.08" fill="rgb(110,118,132)" fill-opacity="0.86" stroke="#2c3138" stroke-width="1.1" stroke-linejoin="round"/>
+    <polygon points="302.14,275.19 205.32,164.08 353.12,164.51" fill="rgb(188,144,83)" fill-opacity="0.86" stroke="#2c3138" stroke-width="1.1" stroke-linejoin="round"/>
+    <polygon points="467.46,243.03 302.14,275.19 353.12,164.51" fill="rgb(195,187,119)" fill-opacity="0.86" stroke="#2c3138" stroke-width="1.1" stroke-linejoin="round"/>
+    <polygon points="467.46,243.03 401.80,371.69 302.14,275.19" fill="rgb(195,187,119)" fill-opacity="0.86" stroke="#2c3138" stroke-width="1.1" stroke-linejoin="round"/>
+    <polygon points="401.80,371.69 264.61,432.80 302.14,275.19" fill="rgb(173,181,131)" fill-opacity="0.86" stroke="#2c3138" stroke-width="1.1" stroke-linejoin="round"/>
+    <polygon points="302.14,275.19 264.61,432.80 205.32,164.08" fill="rgb(165,138,95)" fill-opacity="0.86" stroke="#2c3138" stroke-width="1.1" stroke-linejoin="round"/>
+    <polygon points="358.13,323.45 422.07,318.00 345.63,389.62" fill="rgb(175,142,146)" fill-opacity="0.86" stroke="#2c3138" stroke-width="1.1" stroke-linejoin="round"/>
+    <polygon points="440.23,348.77 446.65,421.23 422.07,318.00" fill="rgb(192,189,155)" fill-opacity="0.86" stroke="#2c3138" stroke-width="1.1" stroke-linejoin="round"/>
+    <polygon points="446.65,421.23 377.63,407.55 345.63,389.62" fill="rgb(165,138,95)" fill-opacity="0.86" stroke="#2c3138" stroke-width="1.1" stroke-linejoin="round"/>
+    <polygon points="446.65,421.23 345.63,389.62 422.07,318.00" fill="rgb(230,162,109)" fill-opacity="0.86" stroke="#2c3138" stroke-width="1.1" stroke-linejoin="round"/>
   </g>
   <!-- Camera axis labels -->
   <text x="592" y="267" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#6c685f">+e&#x2081;</text>
@@ -68,11 +68,11 @@
   <text x="656" y="377" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#4b515a">E_ij(x,y) = (&#x03A0;_ij &#x2228; X(x,y))&#x2080;</text>
   <text x="656" y="395" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#4b515a">1/t = S / V_tet,  &#x03B2;_k = E / S</text>
 
-  <!-- Legend badges -->
+  <!-- Interactive tips -->
   <line x1="656" y1="416" x2="898" y2="416" stroke="#e4dfd3" stroke-width="1"/>
-  <rect x="656" y="430" width="12" height="12" rx="2" fill="#1f7a6e"/>
-  <text x="675" y="440" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#4a5058">Drag z_near &gt; 2.4 to test 4&#x2192;2 split</text>
-  <rect x="656" y="450" width="12" height="12" rx="2" fill="#c43c2b"/>
-  <text x="675" y="460" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#4a5058">Zero sqrt &amp; zero 4&#x00D7;4 matrices</text>
+  <circle cx="662" cy="436" r="3" fill="#6c685f"/>
+  <text x="674" y="440" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#4a5058">Drag z_near &gt; 2.4 to test 4&#x2192;2 split</text>
+  <circle cx="662" cy="456" r="3" fill="#6c685f"/>
+  <text x="674" y="460" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#4a5058">Zero sqrt &amp; zero 4&#x00D7;4 matrices</text>
   <text x="656" y="488" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#7d7970">Generated by Haskell RatAlg EDSL</text>
 </svg>

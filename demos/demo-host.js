@@ -376,6 +376,14 @@
               showPreviewWithLauncher();
             }
           });
+          if (instance.destroyed) {
+            intentionalDestroy = true;
+            if (ctrl && typeof ctrl.destroy === "function") {
+              try { ctrl.destroy(); } catch (_) {}
+            }
+            try { device.destroy(); } catch (_) {}
+            return;
+          }
           instance.controller = {
             destroy() {
               intentionalDestroy = true;
@@ -391,6 +399,7 @@
           guideEl.classList.remove("step-hidden");
         }
       } catch (err) {
+        if (instance.destroyed) return;
         renderPreviewStage(stageEl, spec, lp);
         guideEl.textContent = err && err.message ? err.message : lp.demoFallbackGuide;
         guideEl.classList.remove("step-hidden");
@@ -507,6 +516,11 @@
       entries: [{ binding: 0, resource: { buffer: projBuf } }]
     });
 
+    // Exact 360-degree wraparound half-period for cayley_4step: 16 * tan(pi / 16)
+    // At yaw = +/-YAW_WRAP, rotation angle is +/-180 deg and screw translation
+    // s / (1 + (yaw/16)^2) is even, yielding a C^infinity seamless loop.
+    const YAW_WRAP = 3.182597878;
+
     const DEFAULT_STATE = {
       yaw: 0.90,
       pitch: 0.60,
@@ -532,16 +546,17 @@
       uniformData[1] = height;
       uniformData[2] = state.focal;
       uniformData[3] = state.zNear;
-      // screwE: (rotX=e23, rotY=e31, rotZ=e12, displayMode)
+      // screwE: (tiltPitch=e23, spinYaw=e31, tiltRoll=e12, displayMode)
       uniformData[4] = state.pitch;
       uniformData[5] = state.yaw;
       uniformData[6] = 0.25;
       uniformData[7] = state.mode;
-      // screwI: (screwX=e01, screwY=e02, screwZ=e03, objCenterZ)
-      // Ideal bivector along the screw axis (non-simple B^B != 0 -> helical motion!)
-      uniformData[8] = state.screw * 0.35;
-      uniformData[9] = state.screw * 0.55;
-      uniformData[10] = state.screw * 0.45;
+      // screwI: (0, screwY=e02, 0, objCenterZ)
+      // Aligned with spin axis e31 -> non-simple helical screw (B^B = 2*yaw*screw*I != 0)
+      // whose translation s / (1 + (yaw/16)^2) is strictly continuous across +/-YAW_WRAP.
+      uniformData[8] = 0.0;
+      uniformData[9] = state.screw;
+      uniformData[10] = 0.0;
       uniformData[11] = state.objZ;
       // flags: (showWireframe, timeSec, 0, 0)
       uniformData[12] = state.showWire ? 1.0 : 0.0;
@@ -635,10 +650,19 @@
       };
     }
 
+    let loop = null;
+
     const yawSlider = makeSlider(
       ja ? "Cayley 回転" : "Cayley Rot",
-      -3.2, 3.2, 0.02, state.yaw,
-      (v) => { state.yaw = v; }
+      -YAW_WRAP, YAW_WRAP, 0.02, state.yaw,
+      (v) => {
+        state.yaw = v;
+        if (state.autoSpin) {
+          state.autoSpin = false;
+          pauseBtn.textContent = langPack.demoResume;
+          if (loop) loop.pause();
+        }
+      }
     );
     const screwSlider = makeSlider(
       ja ? "ねじ並進" : "Screw Pitch",
@@ -686,11 +710,11 @@
     wireWrap.appendChild(wireLbl);
     hud.appendChild(wireWrap);
 
-    const loop = makeLoop((dt) => {
+    loop = makeLoop((dt) => {
       if (state.autoSpin) {
         state.timeSec += dt;
         state.yaw += dt * 0.45;
-        if (state.yaw > 3.2) state.yaw -= 6.4;
+        if (state.yaw > YAW_WRAP) state.yaw -= 2 * YAW_WRAP;
         yawSlider.set(state.yaw);
       }
       renderFrame();
