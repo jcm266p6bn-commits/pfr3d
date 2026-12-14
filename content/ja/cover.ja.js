@@ -25,7 +25,7 @@ window.BookEngine.registerChapter("cover", "ja", [
   "",
   "* **[第3章 リスト始代数と PER 分裂による Geometric Algebra](#ch=part2_ch03)** — 追加公理ゼロ。有理数体 $\\mathbb{Q}$ 上の形式項リスト $\\mathrm{Expr}_n \\triangleq \\mathrm{List}.(\\mathbb{Q} \\times \\mathrm{Word}_n)$、対称差 $S \\triangle \\{i\\}$ の Chevalley 左乗算作用素、正規化カタモーフィズム $\\mathrm{norm}$ の核 $E_Q \\triangleq \\mathrm{norm}^\\circ \\circ \\mathrm{norm}$ の1発 PER 分裂と Chevalley 融合による普遍的 Clifford 代数 $\\mathcal{G}.(V, Q)$、外積・内積・左縮約・交換子積・Outermorphism、有理 Versor、および $\\mathbb{Q}[i], \\mathbb{H}_{\\mathbb{Q}}, \\mathbb{D}_{\\mathbb{Q}}$ と平行鏡映合成並進。",
   "* **[第4章 有理 PGA と平方根ゼロの射影幾何・透視投影](#ch=part2_ch04)** — 追加公理ゼロ。平面ベース有理 PGA（$\\mathcal{G}(\\mathbb{Q}^{3,0,1})$）と Poincaré 双対・レグレッシブ積 $\\vee$、Study 数の有理逆元と射影 Motor の $M=TR$ 分解・厳密単位 Cayley 更新、$\\Pi_{\\text{near}}$ 事前クリッピングと $4 \\times 4$ 行列ゼロの AABB、$V_{\\text{tet}} \\le 0$ 背面カリング、およびエッジ関数 3 本完結（線形逆深度・透視補正重心座標・3D 復元・Top-Left 排他律）（ライブデモ `DEMO.Ch04Proj`）。",
-  "* **第5章 有理幾何光学と局所 CGA リフト**（執筆予定） — 2-ブレード光線による鏡面反射と4条件の多項式屈折関係 $R_{\\text{Snell}}$、有理 PGA $\\hookrightarrow$ CGA 埋め込みと点対 $\\mathcal{P}$ の $\\mathcal{P}^2$ 符号による実交差判定、および平方根を要する3つの壁。",
+  "* **[第5章 有理光線幾何・光学と局所 CGA リフト](#ch=part2_ch05)** — 追加公理ゼロ。2-ブレード光線による有理レイ–平面／Plücker レイ–三角形／AABB スラブ交差と影レイ引き戻し、鏡面反射と 4 条件の多項式屈折関係 $R_{\\text{Snell}}$、$e_0 \\mapsto -e_\\infty$ による有理 PGA $\\hookrightarrow$ CGA 埋め込み（Motor 同変・有理 Dilator・球反転）、点対 $\\mathcal{P}$ の $\\mathcal{P}^2$ 符号判定・有理中点・レイ–球交差（ライブデモ `DEMO.Ch05RayCGA`）、および $\\sqrt{2} \\notin \\mathbb{Q}$ へ帰着する平方根必須の 3 つの壁。",
   "",
   "### 第3部 超準化・数体系の結晶化・Choquet 空間と超準幾何微積分",
   "",

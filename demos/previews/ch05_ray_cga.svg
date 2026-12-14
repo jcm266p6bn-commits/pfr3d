@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-label="DEMO.Ch05RayCGA Rational Ray Optics and Local CGA Lifting Preview">
+  <defs>
+    <clipPath id="p1-clip"><rect x="28" y="76" width="290" height="312" rx="6"/></clipPath>
+    <clipPath id="p2-clip"><rect x="335" y="76" width="290" height="312" rx="6"/></clipPath>
+    <clipPath id="p3-clip"><rect x="642" y="76" width="290" height="312" rx="6"/></clipPath>
+    <radialGradient id="sphGrad" cx="38%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#f19572"/>
+      <stop offset="62%" stop-color="#d25b43"/>
+      <stop offset="100%" stop-color="#7c291e"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Background & Header -->
+  <rect width="960" height="540" fill="#f6f4ee"/>
+  <text x="28" y="36" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#1f7a6e">DEMO.Ch05RayCGA</text>
+  <text x="164" y="36" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif" font-size="15.5" font-weight="700" fill="#1d2024">Rational Ray Optics, Local CGA Lifting &amp; 3D Ray Intersection</text>
+  <text x="28" y="57" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif" font-size="11.5" fill="#5c626b">3 interactive modes compiled from Haskell RatAlg EDSL — zero sqrt, zero sin/cos, zero 4&#x00D7;4 matrices</text>
+
+  <!-- ========================================================= -->
+  <!-- Panel 1: Mode 0 — Rational Geometric Optics               -->
+  <!-- ========================================================= -->
+  <rect x="28" y="76" width="290" height="312" rx="6" fill="#fbfaf6" stroke="#cbc5b7" stroke-width="1.2"/>
+  <g clip-path="url(#p1-clip)">
+    <!-- Media n1 (top, denser) and n2 (bottom) -->
+    <rect x="28" y="76" width="290" height="157" fill="#efeae0"/>
+    <rect x="28" y="233" width="290" height="155" fill="#eef5f7"/>
+    <!-- Exact TIR critical zone wedges (n1=1.5 > n2=1.0) -->
+    <polygon points="28,76 28,233 173.00,233.00 83.00,132.38" fill="#d98b82" fill-opacity="0.26"/>
+    <polygon points="318,76 318,233 173.00,233.00 263.00,132.38" fill="#d98b82" fill-opacity="0.26"/>
+    <line x1="173.00" y1="233.00" x2="83.00" y2="132.38" stroke="#b83a34" stroke-width="1.2" stroke-dasharray="4 3"/>
+    <line x1="173.00" y1="233.00" x2="263.00" y2="132.38" stroke="#b83a34" stroke-width="1.2" stroke-dasharray="4 3"/>
+    <!-- Interface & Normal -->
+    <line x1="28" y1="233.00" x2="318" y2="233.00" stroke="#363c45" stroke-width="1.8"/>
+    <line x1="173.00" y1="80" x2="173.00" y2="384" stroke="#7e848c" stroke-width="1.1" stroke-dasharray="4 4"/>
+    <!-- Snell polynomial residual halo + transmitted ray -->
+    <line x1="173.00" y1="233.00" x2="262.96" y2="323.27" stroke="#209c8c" stroke-opacity="0.26" stroke-width="11" stroke-linecap="round"/>
+    <line x1="173.00" y1="233.00" x2="262.96" y2="323.27" stroke="#147a6d" stroke-width="2.6" stroke-linecap="round"/>
+    <!-- Incident ray l_i & specular reflection l' = -n l n^{-1} -->
+    <line x1="114.55" y1="123.41" x2="173.00" y2="233.00" stroke="#274f96" stroke-width="2.8" stroke-linecap="round"/>
+    <line x1="173.00" y1="233.00" x2="231.45" y2="123.41" stroke="#d68722" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="173.00" cy="233.00" r="4.5" fill="#fbfaf6" stroke="#23272e" stroke-width="1.8"/>
+    <text x="40" y="96" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700" fill="#274f96">Mode 1: Optics (n&#x2081;=1.5, n&#x2082;=1.0)</text>
+    <text x="40" y="224" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#9e322c">TIR cone (&#x0394; &#x2264; 0)</text>
+    <text x="218" y="132" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#b56b12">&#x2113;' = &#x2212;n&#x2113;n&#x207B;&#x00B9;</text>
+    <text x="196" y="368" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#147a6d">R_Snell band</text>
+    <text x="40" y="374" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#5a6069">&#x0394;_TIR = 0.57 &gt; 0</text>
+  </g>
+
+  <!-- ========================================================= -->
+  <!-- Panel 2: Mode 1 — Local CGA Lifting & 2-Link IK           -->
+  <!-- ========================================================= -->
+  <rect x="335" y="76" width="290" height="312" rx="6" fill="#f4ede8" stroke="#cbc5b7" stroke-width="1.2"/>
+  <g clip-path="url(#p2-clip)">
+    <!-- Reachable annulus P^2 > 0: outer r = L1+L2 = 1.75, inner r = |L1-L2| = 0.25 -->
+    <circle cx="462.00" cy="224.00" r="112.00" fill="#cce8e1" stroke="#1b7365" stroke-width="1.4"/>
+    <circle cx="462.00" cy="224.00" r="16.00" fill="#f4ede8" stroke="#1b7365" stroke-width="1.2"/>
+    <!-- Dual spheres S1(c1, rho1) and S2(c2, rho2) -->
+    <circle cx="462.00" cy="224.00" r="64.00" fill="none" stroke="#2c559e" stroke-width="2.0"/>
+    <circle cx="532.40" cy="201.60" r="48.00" fill="none" stroke="#c9493a" stroke-width="2.0"/>
+    <!-- Baseline c1 -> c2 and Radical Plane S1 - S2 -->
+    <line x1="462.00" y1="224.00" x2="532.40" y2="201.60" stroke="#5f6670" stroke-width="1.2"/>
+    <line x1="536.89" y1="297.55" x2="480.62" y2="120.69" stroke="#39414c" stroke-width="1.2" stroke-dasharray="5 3"/>
+    <!-- Chord segment between implicit elbows -->
+    <line x1="496.30" y1="169.97" x2="521.22" y2="248.28" stroke="#d68e1c" stroke-width="2.6"/>
+    <!-- Hollow elbow markers (unsplit until Ch.6 sqrt) -->
+    <circle cx="496.30" cy="169.97" r="5.2" fill="none" stroke="#0f6e5e" stroke-width="2.0"/>
+    <circle cx="521.22" cy="248.28" r="5.2" fill="none" stroke="#0f6e5e" stroke-width="2.0"/>
+    <!-- Rational midpoint m, shoulder c1, target c2 -->
+    <circle cx="508.76" cy="209.12" r="4.8" fill="#e29a1e" stroke="#1e2329" stroke-width="1.5"/>
+    <circle cx="462.00" cy="224.00" r="4.5" fill="#2c559e"/>
+    <circle cx="532.40" cy="201.60" r="5.5" fill="#fbfaf6" stroke="#c9493a" stroke-width="2.5"/>
+    <text x="347" y="96" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700" fill="#176b5e">Mode 2: Local CGA &amp; 2-Link IK</text>
+    <text x="347" y="360" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#2c333d">&#x1D4AB;&#x00B2; = 0.55 &gt; 0,  h&#x00B2; = 0.41</text>
+    <text x="347" y="376" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#5b626c">m = (0.73, 0.23)  [p&#x00B1; in Ch.6]</text>
+  </g>
+
+  <!-- ========================================================= -->
+  <!-- Panel 3: Mode 2 — 3D Rational Ray Intersection            -->
+  <!-- ========================================================= -->
+  <rect x="642" y="76" width="290" height="312" rx="6" fill="#eef1f5" stroke="#cbc5b7" stroke-width="1.2"/>
+  <g clip-path="url(#p3-clip)">
+    <!-- Perspective floor plane & color-coded rational shadows -->
+    <polygon points="642,272 932,272 932,388 642,388" fill="#e8e3d8"/>
+    <line x1="642" y1="272" x2="932" y2="272" stroke="#c9c2b4" stroke-width="1"/>
+    <ellipse cx="712" cy="326" rx="32" ry="12" fill="#3f5ca6" fill-opacity="0.34"/>
+    <polygon points="770,322 812,334 786,348" fill="#1d8778" fill-opacity="0.38"/>
+    <ellipse cx="862" cy="326" rx="30" ry="11" fill="#c8523e" fill-opacity="0.36"/>
+    <!-- Motor-pullback OBB (@PGA.RayParam(3) + @PGA.RaySlab) -->
+    <polygon points="646.44,198.04 684.25,223.31 690.07,303.99 655.64,271.03" fill="#4c72b0" fill-opacity="0.88" stroke="#22324d" stroke-width="1.2" stroke-linejoin="round"/>
+    <polygon points="684.25,223.31 750.90,205.19 748.70,276.34 690.07,303.99" fill="#5d84c2" fill-opacity="0.88" stroke="#22324d" stroke-width="1.2" stroke-linejoin="round"/>
+    <polygon points="710.02,185.70 750.90,205.19 684.25,223.31 646.44,198.04" fill="#759ad4" fill-opacity="0.88" stroke="#22324d" stroke-width="1.2" stroke-linejoin="round"/>
+    <!-- Plücker ray-triangle (@PGA.RayPlaneTri) -->
+    <polygon points="794.83,183.70 826.91,272.27 741.22,259.98" fill="#2a9285" fill-opacity="0.88" stroke="#164d46" stroke-width="1.4" stroke-linejoin="round"/>
+    <!-- CGA dual sphere (@CGA.RaySphere: P_ray^2 >= 0) -->
+    <circle cx="888.75" cy="228.00" r="50.88" fill="url(#sphGrad)" stroke="#5d1f16" stroke-width="1.4"/>
+    <circle cx="888.75" cy="228.00" r="31.54" fill="none" stroke="#fbe3d7" stroke-opacity="0.42" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="654" y="96" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700" fill="#273854">Mode 3: 3D Rational Rays</text>
+    <text x="654" y="360" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#2c333d">OBB pullback + Pl&#x00FC;cker Tri</text>
+    <text x="654" y="376" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#8a2e22">CGA Sphere &#x1D4AB;_ray&#x00B2; = 5.18</text>
+  </g>
+
+  <!-- Bottom Technical Summary Bar (3 evenly balanced columns) -->
+  <rect x="28" y="404" width="904" height="112" rx="6" fill="#ffffff" stroke="#d5cfc2" stroke-width="1.2"/>
+  <text x="44" y="428" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700" fill="#242930">1. Rational Optics (@PGA.Reflect / Snell)</text>
+  <text x="44" y="448" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#4b525c">&#x2113;' = &#x2212;n&#x2113;n&#x207B;&#x00B9;,  n&#x2081;&#x00B2;sin&#x00B2;&#x03B8;_i = n&#x2082;&#x00B2;sin&#x00B2;&#x03B8;_t</text>
+  <text x="44" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" fill="#5d646e">TIR = empty output of R_Snell (&#x0394;_TIR &#x2264; 0)</text>
+  <text x="44" y="498" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#1f7a6e">Interactive: Sweep &#x03C4;, n&#x2081;, n&#x2082; or drag ray</text>
+
+  <line x1="330" y1="416" x2="330" y2="504" stroke="#e5e0d4" stroke-width="1"/>
+  <text x="346" y="428" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700" fill="#242930">2. Local CGA Lift (e&#x2080; &#x21A6; &#x2212;e_&#x221E;, I_C&#x00B2; = &#x2212;1)</text>
+  <text x="346" y="448" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#4b525c">&#x1D4AB; = (S&#x2081;&#x2227;S&#x2082;&#x2227;&#x03A0;)I_C&#x207B;&#x00B9;,  S_mid = &#x1D4AB;v&#x207B;&#x00B9;</text>
+  <text x="346" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" fill="#5d646e">Exact &#x1D4AB;&#x00B2; sign &amp; midpoint m (tangency exact!)</text>
+  <text x="346" y="498" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#1f7a6e">Interactive: Drag target c&#x2082; on canvas</text>
+
+  <line x1="632" y1="416" x2="632" y2="504" stroke="#e5e0d4" stroke-width="1"/>
+  <text x="648" y="428" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700" fill="#242930">3. 3D Rational Rays &amp; Shadow Pullback</text>
+  <text x="648" y="448" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#4b525c">u_k = (&#x2113;&#x2228;e_ij)&#x2080;,  &#x03B1;_{M&#x207B;&#x00B9;}(&#x2113;, P&#x2080;)</text>
+  <text x="648" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" fill="#5d646e">CGA sphere &#x1D4AB;_ray = (&#x1D4A2;&#x03B9;&#x2113; &#x2227; S) I_C&#x207B;&#x00B9;</text>
+  <text x="648" y="498" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#7d7970">Generated by Haskell RatAlg EDSL</text>
+</svg>

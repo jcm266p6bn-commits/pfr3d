@@ -773,6 +773,550 @@
     };
   });
 
+  /* ========================================================================
+     DEMO.Ch05RayCGA — Rational Ray Optics, Local CGA Lifting & 3D Rays
+     (3 interactive modes; all PGA/CGA algebra lives in RatAlg-generated WGSL)
+     ======================================================================== */
+  registerDemo("DEMO.Ch05RayCGA", async function createCh05RayCGADemo(ctx) {
+    const {
+      canvas,
+      hud,
+      actions,
+      device,
+      wgsl,
+      langPack,
+      resizeCanvasCapped: capSize,
+      createCoarseLoop: makeLoop,
+      stopToPreview
+    } = ctx;
+
+    const ja = isJapaneseLang(langPack);
+    const context = canvas.getContext("webgpu");
+    if (!context) throw new Error("Failed to acquire WebGPU canvas context.");
+    const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
+    context.configure({
+      device,
+      format: canvasFormat,
+      alphaMode: "opaque"
+    });
+
+    const shaderModule = device.createShaderModule({
+      label: "DEMO.Ch05RayCGA (RatAlg EDSL WGSL)",
+      code: wgsl
+    });
+
+    const compInfo = await shaderModule.getCompilationInfo();
+    const errors = compInfo.messages.filter((m) => m.type === "error");
+    if (errors.length > 0) {
+      throw new Error("WGSL compilation error: " + errors.map((e) => `L${e.lineNum}: ${e.message}`).join("; "));
+    }
+
+    const computePipeline = device.createComputePipeline({
+      label: "ch05_update_scene",
+      layout: "auto",
+      compute: { module: shaderModule, entryPoint: "cs_update_scene" }
+    });
+
+    const renderPipeline = device.createRenderPipeline({
+      label: "ch05_demo_render",
+      layout: "auto",
+      vertex: { module: shaderModule, entryPoint: "vs_fullscreen" },
+      fragment: {
+        module: shaderModule,
+        entryPoint: "fs_ch05_demo",
+        targets: [{ format: canvasFormat }]
+      },
+      primitive: { topology: "triangle-list" }
+    });
+
+    // Buffers: FrameUniforms (64B) & SceneState (13 * 16B = 208B)
+    const uniformData = new Float32Array(16);
+    const uniformBuf = device.createBuffer({
+      label: "ch05_FrameUniforms",
+      size: uniformData.byteLength,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+    });
+    const sceneBuf = device.createBuffer({
+      label: "ch05_SceneState",
+      size: 13 * 16,
+      usage: GPUBufferUsage.STORAGE
+    });
+
+    const computeBG = device.createBindGroup({
+      layout: computePipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: uniformBuf } },
+        { binding: 1, resource: { buffer: sceneBuf } }
+      ]
+    });
+    const renderBG0 = device.createBindGroup({
+      layout: renderPipeline.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: { buffer: uniformBuf } }]
+    });
+    const renderBG1 = device.createBindGroup({
+      layout: renderPipeline.getBindGroupLayout(1),
+      entries: [{ binding: 0, resource: { buffer: sceneBuf } }]
+    });
+
+    const YAW_WRAP = 3.182597878;
+
+    const DEFAULT_STATE = {
+      mode: 0,
+      autoAnim: true,
+      timeSec: 0,
+      // Mode 0: Rational Optics
+      tau: 0.28,
+      tauDir: 1,
+      n1: 1.50,
+      n2: 1.00,
+      // Mode 1: Local CGA & 2-Link IK
+      c2x: 1.12,
+      c2y: 0.34,
+      L1: 1.00,
+      L2: 0.75,
+      cgaPhase: 0.45,
+      // Mode 2: 3D Rational Rays
+      spinYaw: 0.72,
+      lightYaw: 0.38,
+      sphereRho: 0.36,
+      focal: 1.65,
+      // Shared diagnostic overlay flag
+      showDiag: true
+    };
+    const state = Object.assign({}, DEFAULT_STATE);
+
+    let destroyed = false;
+    let loop = null;
+
+    function renderFrame() {
+      if (destroyed) return;
+      const { width, height } = capSize(canvas);
+      // viewport: (width, height, mode, timeSec)
+      uniformData[0] = width;
+      uniformData[1] = height;
+      uniformData[2] = state.mode;
+      uniformData[3] = state.timeSec;
+      // optics: (tau, n1, n2, showDiag)
+      uniformData[4] = state.tau;
+      uniformData[5] = state.n1;
+      uniformData[6] = state.n2;
+      uniformData[7] = state.showDiag ? 1.0 : 0.0;
+      // cga: (c2x, c2y, L1, L2)
+      uniformData[8] = state.c2x;
+      uniformData[9] = state.c2y;
+      uniformData[10] = state.L1;
+      uniformData[11] = state.L2;
+      // ray3d: (spinYaw, lightYaw, sphereRho, focal)
+      uniformData[12] = state.spinYaw;
+      uniformData[13] = state.lightYaw;
+      uniformData[14] = state.sphereRho;
+      uniformData[15] = state.focal;
+
+      device.queue.writeBuffer(uniformBuf, 0, uniformData);
+
+      const encoder = device.createCommandEncoder();
+      const cpass = encoder.beginComputePass();
+      cpass.setPipeline(computePipeline);
+      cpass.setBindGroup(0, computeBG);
+      cpass.dispatchWorkgroups(1);
+      cpass.end();
+
+      const view = context.getCurrentTexture().createView();
+      const rpass = encoder.beginRenderPass({
+        colorAttachments: [{
+          view,
+          loadOp: "clear",
+          storeOp: "store",
+          clearValue: { r: 0.955, g: 0.949, b: 0.933, a: 1.0 }
+        }]
+      });
+      rpass.setPipeline(renderPipeline);
+      rpass.setBindGroup(0, renderBG0);
+      rpass.setBindGroup(1, renderBG1);
+      rpass.draw(3);
+      rpass.end();
+
+      device.queue.submit([encoder.finish()]);
+    }
+
+    // Header actions
+    actions.innerHTML = "";
+    const pauseBtn = document.createElement("button");
+    pauseBtn.type = "button";
+    pauseBtn.className = "pbtn";
+    pauseBtn.textContent = langPack.demoPause;
+
+    const resetBtn = document.createElement("button");
+    resetBtn.type = "button";
+    resetBtn.className = "pbtn";
+    resetBtn.textContent = langPack.demoReset;
+
+    const stopBtn = document.createElement("button");
+    stopBtn.type = "button";
+    stopBtn.className = "pbtn";
+    stopBtn.textContent = langPack.demoStop;
+
+    actions.appendChild(pauseBtn);
+    actions.appendChild(resetBtn);
+    actions.appendChild(stopBtn);
+
+    function pauseAuto() {
+      if (state.autoAnim) {
+        state.autoAnim = false;
+        pauseBtn.textContent = langPack.demoResume;
+        if (loop) loop.pause();
+      }
+    }
+
+    // Interactive HUD
+    hud.innerHTML = "";
+    hud.classList.remove("step-hidden");
+
+    const modeGroup = document.createElement("div");
+    modeGroup.className = "demo-mode-group";
+    const modeLabels = ja
+      ? ["① 有理光学", "② 局所 CGA・IK", "③ 3D レイ交差"]
+      : ["1. Optics", "2. Local CGA IK", "3. 3D Rays"];
+
+    const modeCtrlsWrap = document.createElement("div");
+    modeCtrlsWrap.style.display = "contents";
+
+    function addSlider(parent, labelText, min, max, step, initVal, onChange) {
+      const wrap = document.createElement("label");
+      wrap.className = "demo-ctrl";
+      const lbl = document.createElement("span");
+      lbl.className = "demo-ctrl-label";
+      lbl.textContent = labelText;
+      const input = document.createElement("input");
+      input.type = "range";
+      input.className = "demo-range";
+      input.min = String(min);
+      input.max = String(max);
+      input.step = String(step);
+      input.value = String(initVal);
+      const val = document.createElement("span");
+      val.className = "demo-ctrl-val";
+      val.textContent = Number(initVal).toFixed(2);
+      input.addEventListener("input", () => {
+        const v = parseFloat(input.value);
+        val.textContent = v.toFixed(2);
+        onChange(v);
+        renderFrame();
+      });
+      wrap.appendChild(lbl);
+      wrap.appendChild(input);
+      wrap.appendChild(val);
+      parent.appendChild(wrap);
+      return {
+        set(v) {
+          input.value = String(v);
+          val.textContent = Number(v).toFixed(2);
+        }
+      };
+    }
+
+    function addCheckbox(parent, labelText, initVal, onChange) {
+      const wrap = document.createElement("label");
+      wrap.className = "demo-ctrl demo-ctrl-check";
+      const chk = document.createElement("input");
+      chk.type = "checkbox";
+      chk.checked = initVal;
+      chk.addEventListener("change", () => {
+        onChange(chk.checked);
+        renderFrame();
+      });
+      const lbl = document.createElement("span");
+      lbl.textContent = labelText;
+      wrap.appendChild(chk);
+      wrap.appendChild(lbl);
+      parent.appendChild(wrap);
+      return {
+        set(v) { chk.checked = Boolean(v); }
+      };
+    }
+
+    let activeSliders = {};
+
+    function rebuildModeHUD() {
+      modeCtrlsWrap.innerHTML = "";
+      activeSliders = {};
+      canvas.style.cursor = (state.mode === 0 || state.mode === 1) ? "grab" : "default";
+
+      if (state.mode === 0) {
+        activeSliders.tau = addSlider(
+          modeCtrlsWrap,
+          ja ? "入射 τ" : "Incidence τ",
+          0.0, 0.88, 0.01, state.tau,
+          (v) => { state.tau = v; pauseAuto(); }
+        );
+        activeSliders.n1 = addSlider(
+          modeCtrlsWrap,
+          "n₁",
+          1.0, 2.4, 0.05, state.n1,
+          (v) => { state.n1 = v; }
+        );
+        activeSliders.n2 = addSlider(
+          modeCtrlsWrap,
+          "n₂",
+          1.0, 2.4, 0.05, state.n2,
+          (v) => { state.n2 = v; }
+        );
+        const swapBtn = document.createElement("button");
+        swapBtn.type = "button";
+        swapBtn.className = "pbtn";
+        swapBtn.textContent = ja ? "n₁↔n₂" : "Swap n₁↔n₂";
+        swapBtn.addEventListener("click", () => {
+          const tmp = state.n1;
+          state.n1 = state.n2;
+          state.n2 = tmp;
+          activeSliders.n1.set(state.n1);
+          activeSliders.n2.set(state.n2);
+          renderFrame();
+        });
+        modeCtrlsWrap.appendChild(swapBtn);
+        addCheckbox(
+          modeCtrlsWrap,
+          ja ? "残差バンド" : "Residual Bands",
+          state.showDiag,
+          (v) => { state.showDiag = v; }
+        );
+      } else if (state.mode === 1) {
+        activeSliders.L1 = addSlider(
+          modeCtrlsWrap,
+          "L₁",
+          0.40, 1.40, 0.05, state.L1,
+          (v) => { state.L1 = v; }
+        );
+        activeSliders.L2 = addSlider(
+          modeCtrlsWrap,
+          "L₂",
+          0.30, 1.20, 0.05, state.L2,
+          (v) => { state.L2 = v; }
+        );
+        const tanBtn = document.createElement("button");
+        tanBtn.type = "button";
+        tanBtn.className = "pbtn";
+        tanBtn.textContent = ja ? "接点 (𝒫²=0)" : "Tangency (𝒫²=0)";
+        tanBtn.addEventListener("click", () => {
+          pauseAuto();
+          state.c2x = state.L1 + state.L2;
+          state.c2y = 0.0;
+          renderFrame();
+        });
+        modeCtrlsWrap.appendChild(tanBtn);
+
+        const wallBtn = document.createElement("button");
+        wallBtn.type = "button";
+        wallBtn.className = "pbtn";
+        wallBtn.textContent = ja ? "壁3比率" : "Wall 3";
+        wallBtn.addEventListener("click", () => {
+          pauseAuto();
+          state.L1 = 1.20;
+          state.L2 = 1.20;
+          state.c2x = 0.80;
+          state.c2y = 0.0;
+          activeSliders.L1.set(state.L1);
+          activeSliders.L2.set(state.L2);
+          renderFrame();
+        });
+        modeCtrlsWrap.appendChild(wallBtn);
+
+        addCheckbox(
+          modeCtrlsWrap,
+          ja ? "等高線・直交球" : "Contours & Orth",
+          state.showDiag,
+          (v) => { state.showDiag = v; }
+        );
+      } else {
+        activeSliders.spinYaw = addSlider(
+          modeCtrlsWrap,
+          ja ? "Cayley 回転" : "Cayley Rot",
+          -YAW_WRAP, YAW_WRAP, 0.02, state.spinYaw,
+          (v) => { state.spinYaw = v; pauseAuto(); }
+        );
+        activeSliders.lightYaw = addSlider(
+          modeCtrlsWrap,
+          ja ? "光源回転" : "Light Orbit",
+          -YAW_WRAP, YAW_WRAP, 0.02, state.lightYaw,
+          (v) => { state.lightYaw = v; }
+        );
+        activeSliders.sphereRho = addSlider(
+          modeCtrlsWrap,
+          ja ? "球 ρ=r²" : "Sphere ρ",
+          0.16, 0.64, 0.02, state.sphereRho,
+          (v) => { state.sphereRho = v; }
+        );
+        addCheckbox(
+          modeCtrlsWrap,
+          ja ? "影レイ診断" : "Shadow Diag",
+          state.showDiag,
+          (v) => { state.showDiag = v; }
+        );
+      }
+    }
+
+    const modeBtns = modeLabels.map((txt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (idx === state.mode ? " active" : "");
+      btn.textContent = txt;
+      btn.addEventListener("click", () => {
+        state.mode = idx;
+        modeBtns.forEach((b, i) => b.classList.toggle("active", i === idx));
+        rebuildModeHUD();
+        renderFrame();
+      });
+      modeGroup.appendChild(btn);
+      return btn;
+    });
+
+    hud.appendChild(modeGroup);
+    hud.appendChild(modeCtrlsWrap);
+    rebuildModeHUD();
+
+    // Pointer drag interaction for Mode 0 (steer incident ray) and Mode 1 (drag target c2)
+    let dragging = false;
+    function handlePointerAt(ev) {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const nx = ev.clientX - rect.left;
+      const ny = ev.clientY - rect.top;
+      const minDim = Math.min(rect.width, rect.height);
+
+      if (state.mode === 1) {
+        const scale = 3.9 / minDim;
+        const wx = (nx - 0.5 * rect.width) * scale;
+        const wy = -(ny - 0.5 * rect.height) * scale;
+        state.c2x = Math.max(-2.8, Math.min(2.8, wx));
+        state.c2y = Math.max(-1.7, Math.min(1.7, wy));
+        pauseAuto();
+        renderFrame();
+      } else if (state.mode === 0) {
+        const scale = 2.6 / minDim;
+        const wx = (nx - 0.5 * rect.width) * scale;
+        const wz = (ny - 0.5 * rect.height) * scale;
+        // Map pointer in upper-left quadrant directly to rational half-angle tau in [0, 0.88]
+        const dx = Math.max(0.0, -wx);
+        const dz = Math.max(0.04, -wz);
+        // Solve 2*tau / (1 - tau^2) = dx / dz -> slope k = dx/dz, tau = k / (1 + sqrt(1 + k^2))
+        // Keep JS interaction smooth while GPU stays 100% RatAlg
+        const k = dx / dz;
+        const tauVal = Math.max(0.0, Math.min(0.88, k / (1.0 + Math.hypot(1.0, k))));
+        state.tau = tauVal;
+        if (activeSliders.tau) activeSliders.tau.set(tauVal);
+        pauseAuto();
+        renderFrame();
+      }
+    }
+
+    function onPointerDown(ev) {
+      if (state.mode !== 0 && state.mode !== 1) return;
+      dragging = true;
+      canvas.style.cursor = "grabbing";
+      if (canvas.setPointerCapture) {
+        try { canvas.setPointerCapture(ev.pointerId); } catch (_) {}
+      }
+      handlePointerAt(ev);
+    }
+    function onPointerMove(ev) {
+      if (!dragging) return;
+      handlePointerAt(ev);
+    }
+    function onPointerUp(ev) {
+      if (!dragging) return;
+      dragging = false;
+      canvas.style.cursor = (state.mode === 0 || state.mode === 1) ? "grab" : "default";
+      if (canvas.releasePointerCapture) {
+        try { canvas.releasePointerCapture(ev.pointerId); } catch (_) {}
+      }
+    }
+    canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("pointermove", onPointerMove);
+    canvas.addEventListener("pointerup", onPointerUp);
+    canvas.addEventListener("pointercancel", onPointerUp);
+
+    loop = makeLoop((dt) => {
+      if (state.autoAnim) {
+        state.timeSec += dt;
+        if (state.mode === 0) {
+          state.tau += dt * 0.16 * state.tauDir;
+          if (state.tau > 0.66) { state.tau = 0.66; state.tauDir = -1; }
+          if (state.tau < 0.08) { state.tau = 0.08; state.tauDir = 1; }
+          if (activeSliders.tau) activeSliders.tau.set(state.tau);
+        } else if (state.mode === 1) {
+          // Sweep target c2 through reachable interior, tangency ring, and unreachable exterior
+          state.cgaPhase += dt * 0.55;
+          const p = state.cgaPhase;
+          const r = 1.15 + 0.85 * Math.sin(p * 0.85);
+          state.c2x = r * Math.cos(p * 0.52);
+          state.c2y = r * Math.sin(p * 0.52) * 0.72;
+        } else {
+          state.spinYaw += dt * 0.42;
+          if (state.spinYaw > YAW_WRAP) state.spinYaw -= 2 * YAW_WRAP;
+          state.lightYaw += dt * 0.24;
+          if (state.lightYaw > YAW_WRAP) state.lightYaw -= 2 * YAW_WRAP;
+          if (activeSliders.spinYaw) activeSliders.spinYaw.set(state.spinYaw);
+          if (activeSliders.lightYaw) activeSliders.lightYaw.set(state.lightYaw);
+        }
+      }
+      renderFrame();
+    });
+
+    pauseBtn.addEventListener("click", () => {
+      state.autoAnim = !state.autoAnim;
+      if (state.autoAnim) {
+        pauseBtn.textContent = langPack.demoPause;
+        loop.start();
+      } else {
+        pauseBtn.textContent = langPack.demoResume;
+        loop.pause();
+        renderFrame();
+      }
+    });
+
+    resetBtn.addEventListener("click", () => {
+      const keepMode = state.mode;
+      Object.assign(state, DEFAULT_STATE);
+      state.mode = keepMode;
+      rebuildModeHUD();
+      pauseBtn.textContent = langPack.demoPause;
+      loop.start();
+      renderFrame();
+    });
+
+    stopBtn.addEventListener("click", () => {
+      stopToPreview();
+    });
+
+    let ro = null;
+    if (typeof global.ResizeObserver === "function") {
+      ro = new global.ResizeObserver(() => {
+        if (!destroyed) renderFrame();
+      });
+      ro.observe(canvas);
+    }
+
+    renderFrame();
+    loop.start();
+
+    return {
+      destroy() {
+        destroyed = true;
+        loop.destroy();
+        canvas.removeEventListener("pointerdown", onPointerDown);
+        canvas.removeEventListener("pointermove", onPointerMove);
+        canvas.removeEventListener("pointerup", onPointerUp);
+        canvas.removeEventListener("pointercancel", onPointerUp);
+        if (ro) {
+          ro.disconnect();
+          ro = null;
+        }
+        try { uniformBuf.destroy(); } catch (_) {}
+        try { sceneBuf.destroy(); } catch (_) {}
+      }
+    };
+  });
+
   global.Pfr3dDemoHost = {
     ABI,
     isWebGPUAvailable,

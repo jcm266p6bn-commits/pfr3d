@@ -489,7 +489,8 @@
     nabla: "∇",
     prime: "′",
     star: "⋆",
-    dagger: "†"
+    dagger: "†",
+    perp: "⊥"
   };
 
   const IDENT_SYMBOLS = new Set([
