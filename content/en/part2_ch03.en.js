@@ -9,7 +9,7 @@ window.BookEngine.registerChapter("part2_ch03", "en", [
   "> **Three-Line Chapter Summary**",
   "> * **Axioms and Structures Added in This Chapter**: **Zero new axioms**. Using only the list initial algebras, exponentials, and PER splitting of Chapter 2, we construct the general Clifford algebra $\\mathcal{G}.(V, Q)$ over a rational orthogonal quadratic space $(V, Q)$ and its core calculus of operations.",
   "> * **Engine Capabilities Unlocked**: A single algebraic engine covering degenerate (PGA) and indefinite (CGA) metrics—geometric product, outer product $\\wedge$, symmetric inner product $\\cdot$, left contraction $\\rfloor$, commutator product $\\times$, grade involution $\\hat{A}$, reversion $\\tilde{A}$, outermorphisms, and rational versor sandwich products—plus unified recovery of rational complex numbers, quaternions, dual numbers, and translation via parallel reflections.",
-  "> * **Deferred for Later**: Plane-based rational PGA with the degenerate basis vector $e_0^2 = 0$, rational inverses of Study numbers, clipping, and three-edge-function perspective projection (Chapter 4); rational-stage static physics (reflection, the four-condition Snell relation, dual inertia maps) and local CGA lifting (Chapter 5); and Transfer Functor completion unlocking square roots and Choquet spaces (Chapters 6–7).",
+  "> * **Deferred for Later**: Plane-based rational PGA with the degenerate basis vector $e_0^2 = 0$, rational inverses of Study numbers, clipping, and three-edge-function perspective projection (Chapter 4); rational geometric optics (reflection, the four-condition Snell relation) and local CGA lifting (Chapter 5); and Transfer Functor completion unlocking square roots and Choquet spaces (Chapters 6–7).",
   "",
   "---",
   "",

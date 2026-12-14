@@ -490,13 +490,56 @@ body.drawer-open .book-main {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.55rem 1rem;
-  padding: 0.55rem 0.9rem;
+  gap: 0.55rem 0.95rem;
+  padding: 0.58rem 0.9rem;
   border-top: 1px solid var(--hairline);
   background: var(--surface-alt);
   font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
   font-size: 0.78rem;
   color: var(--ink-soft);
+}
+
+.demo-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+.demo-ctrl-label {
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.demo-range {
+  width: 6.4rem;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.demo-ctrl-val {
+  min-width: 2.6rem;
+  text-align: right;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.74rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.demo-mode-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.demo-ctrl-check {
+  cursor: pointer;
+}
+
+.demo-ctrl-check input {
+  accent-color: var(--accent);
+  cursor: pointer;
 }
 
 .demo-fallback-guide {
