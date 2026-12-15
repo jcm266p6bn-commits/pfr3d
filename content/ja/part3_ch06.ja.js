@@ -697,5 +697,5 @@ window.BookEngine.registerChapter("part3_ch06", "ja", [
   "",
   "しかし本章の時点では、まだ **「連続性」「収束」「コンパクト性」「連続写像の空間 $C(X, Y)$」** を語っていない。たとえば `DEMO.Ch06IK` でターゲットを動かしたとき $p_\\pm$ が連続に追従する保証は何か？ なぜ $\\mathrm{Spin}(3)$ はコンパクトで最小エネルギー姿勢が存在するのか？ なぜ到達境界 $\\mathcal{P}^2 = 0$ や Snell 全反射境界・第 11 章の静摩擦円錐は関数ではなく「上半連続な関係」として統一できるのか？",
   "",
-  "次章（第 7 章）では **Division Allegory 公理（左・右除算と関数除算融合律）** をオンデマンド追加し、本章で確立された空間 $\\mathbb{R}, \\mathcal{G}(\\mathbb{R}^{3,0,1}), \\mathcal{G}(\\mathbb{R}^{4,1})$ へ循環なしに同じ Transfer Functor ${}^*$ を適用する **フェーズ B** へ進む。開集合もフィルターも持ち込まず、外部モナド関係 $\\mu_X : {}^*X \\leftarrow X$ だけで **Choquet 空間 $\\mathbf{PsTop}$**・$\\mathrm{Spin}(3)$ のコンパクト性・左除算による Cartesian 閉性 $C(X, Y)$・関係の上半連続性をすべてポイントフリー計算で閉じる。"
+  "次章（第 7 章）では **外部 Division Allegory 公理（左除算の 1 本の Galois 接続）** をオンデマンド追加し、本章で確立された空間 $\\mathbb{R}, \\mathcal{G}(\\mathbb{R}^{3,0,1}), \\mathcal{G}(\\mathbb{R}^{4,1})$ へ循環なしに同じ Transfer Functor ${}^*$ を適用する **フェーズ B** へ進む。開集合もフィルターも持ち込まず、外部モナド関係 $\\mu_X : {}^*X \\leftarrow X$ だけで **Choquet 空間 $\\mathbf{PsTop}$**・$\\mathrm{Spin}(3)$ のコンパクト性・左除算による Cartesian 閉性 $C(X, Y)$・関係の上半連続性をすべてポイントフリー計算で閉じる。"
 ]);

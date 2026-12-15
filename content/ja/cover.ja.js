@@ -30,7 +30,7 @@ window.BookEngine.registerChapter("cover", "ja", [
   "### 第3部 超準化・数体系の結晶化・Choquet 空間・Lie 群指数と超準幾何微積分",
   "",
   "* **[第6章 2層構造（内部 ${}^*\\mathcal{E} \\hookrightarrow$ 外部 $\\mathcal{E}$）と数体系の結晶化](#ch=part3_ch06)** — 外部可算束と Transfer Functor ${}^*$ による内部／外部2層分離、フェーズAの外部 PER $\\approx_{\\mathbb{Q}}$ 分裂1回による $\\mathbb{R}, \\mathbb{C}, \\mathbb{D}, \\mathbb{H}$・実 PGA/CGA の一斉創出、超有限 BMF 二分法による平方根解禁（Spin 群単位正規化・$R_{\\text{Snell}}$ 関数化・CGA 点対分解による三角関数ゼロ閉形式 IK：ライブデモ `DEMO.Ch06IK`）、および Archimedes 性・$\\mathbb{Q}$ 稠密性。",
-  "* **第7章 Division Allegory と Choquet 空間の Cartesian 閉性**（執筆予定） — 外部 Division Allegory 公理（左・右除算と関数除算融合律）、フェーズBの外部モナド $\\mu_X$ による Choquet 空間 $\\mathbf{PsTop}$、飽和性不要のコンパクト性回収（$\\mathrm{Spin}(3)$ まで）、左除算 $A \\backslash B$ による Cartesian 閉性 $C(X, Y)$、および関係の上半連続性。",
+  "* **[第7章 Division Allegory と Choquet 空間の Cartesian 閉性](#ch=part3_ch07)** — 左除算の 1 公理（全 15 公理完結）から右除算・関数除算融合律・関係転置の融合／復元律を回収し、フェーズ B の外部モナド $\\mu_X$ による Choquet 空間 $\\mathbf{PsTop}$、飽和性不要のコンパクト性（$[a, b]$・$\\mathrm{Spin}(3)$）と中間値／Weierstrass 極値定理、左除算 $A \\backslash B$ による Cartesian 閉性 $C(X, Y)$、およびポイントフリー閉グラフ定理と関係の上半連続性を完結。",
   "* **第8章 超準微分と $\\mathrm{Spin}(3,0,1)$ の指数・対数・ねじ補間**（執筆予定） — 1変数超準微分と超有限積による指数・対数写像 $e^{\\alpha+B}$、Euler／Rodrigues／Chasles 不変分解、$\\pi$ 回転特異点の完全解消、ScLERP ねじ補間・二重被覆最短経路ガード、および剛体運動学 $\\dot{M} = -\\frac{1}{2}MB$（ライブデモ `DEMO.Ch08Screw` 予定）。",
   "* **第9章 超準 Geometric Calculus・保存則・光輸送と超有限スーパーサンプリング**（執筆予定） — ベクトル微分 $\\nabla$ と超有限単体鎖上の telescoping sum による超準幾何微積分の基本定理、連続体保存則、Kajiya のレンダリング方程式（1バウンス直接照明＋2階層 BVH 可視性近似）、および超有限スーパーサンプリング。",
   "",
