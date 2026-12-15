@@ -1211,6 +1211,7 @@
 
     function onPointerDown(ev) {
       if (state.mode !== 0 && state.mode !== 1) return;
+      ev.preventDefault();
       dragging = true;
       canvas.style.cursor = "grabbing";
       if (canvas.setPointerCapture) {
@@ -1279,6 +1280,497 @@
       Object.assign(state, DEFAULT_STATE);
       state.mode = keepMode;
       rebuildModeHUD();
+      pauseBtn.textContent = langPack.demoPause;
+      loop.start();
+      renderFrame();
+    });
+
+    stopBtn.addEventListener("click", () => {
+      stopToPreview();
+    });
+
+    let ro = null;
+    if (typeof global.ResizeObserver === "function") {
+      ro = new global.ResizeObserver(() => {
+        if (!destroyed) renderFrame();
+      });
+      ro.observe(canvas);
+    }
+
+    renderFrame();
+    loop.start();
+
+    return {
+      destroy() {
+        destroyed = true;
+        loop.destroy();
+        canvas.removeEventListener("pointerdown", onPointerDown);
+        canvas.removeEventListener("pointermove", onPointerMove);
+        canvas.removeEventListener("pointerup", onPointerUp);
+        canvas.removeEventListener("pointercancel", onPointerUp);
+        if (ro) {
+          ro.disconnect();
+          ro = null;
+        }
+        try { uniformBuf.destroy(); } catch (_) {}
+        try { sceneBuf.destroy(); } catch (_) {}
+      }
+    };
+  });
+
+  /* ========================================================================
+     DEMO.Ch06IK — Trigonometry-Free Closed-Form 3D Two-Link IK via Local CGA
+     (Inaugural RealAlg EDSL demo: sqrt ONLY, zero trig, zero 4x4 matrices)
+     ======================================================================== */
+  registerDemo("DEMO.Ch06IK", async function createCh06IKDemo(ctx) {
+    const {
+      canvas,
+      hud,
+      actions,
+      device,
+      wgsl,
+      langPack,
+      resizeCanvasCapped: capSize,
+      createCoarseLoop: makeLoop,
+      stopToPreview
+    } = ctx;
+
+    const ja = isJapaneseLang(langPack);
+    const context = canvas.getContext("webgpu");
+    if (!context) throw new Error("Failed to acquire WebGPU canvas context.");
+    const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
+    context.configure({
+      device,
+      format: canvasFormat,
+      alphaMode: "opaque"
+    });
+
+    const shaderModule = device.createShaderModule({
+      label: "DEMO.Ch06IK (RealAlg EDSL WGSL)",
+      code: wgsl
+    });
+
+    const compInfo = await shaderModule.getCompilationInfo();
+    const errors = compInfo.messages.filter((m) => m.type === "error");
+    if (errors.length > 0) {
+      throw new Error("WGSL compilation error: " + errors.map((e) => `L${e.lineNum}: ${e.message}`).join("; "));
+    }
+
+    const computePipeline = device.createComputePipeline({
+      label: "ch06_solve_ik",
+      layout: "auto",
+      compute: { module: shaderModule, entryPoint: "cs_solve_ik" }
+    });
+
+    const renderPipeline = device.createRenderPipeline({
+      label: "ch06_ik_render",
+      layout: "auto",
+      vertex: { module: shaderModule, entryPoint: "vs_fullscreen" },
+      fragment: {
+        module: shaderModule,
+        entryPoint: "fs_ch06_ik",
+        targets: [{ format: canvasFormat }]
+      },
+      primitive: { topology: "triangle-list" }
+    });
+
+    // Buffers: FrameUniforms (64B) & SceneState (10 * 16B = 160B)
+    const uniformData = new Float32Array(16);
+    const uniformBuf = device.createBuffer({
+      label: "ch06_FrameUniforms",
+      size: uniformData.byteLength,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+    });
+    const sceneBuf = device.createBuffer({
+      label: "ch06_SceneState",
+      size: 10 * 16,
+      usage: GPUBufferUsage.STORAGE
+    });
+
+    const computeBG = device.createBindGroup({
+      layout: computePipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: uniformBuf } },
+        { binding: 1, resource: { buffer: sceneBuf } }
+      ]
+    });
+    const renderBG0 = device.createBindGroup({
+      layout: renderPipeline.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: { buffer: uniformBuf } }]
+    });
+    const renderBG1 = device.createBindGroup({
+      layout: renderPipeline.getBindGroupLayout(1),
+      entries: [{ binding: 0, resource: { buffer: sceneBuf } }]
+    });
+
+    const DEFAULT_STATE = {
+      branchMode: 0, // 0: both p+ & p-, 1: p+ only, 2: p- only
+      targetU: 1.08,
+      targetV: 0.34,
+      L1: 1.00,
+      L2: 0.78,
+      tiltPitch: 0.36,
+      tiltYaw: -0.28,
+      focal: 2.15,
+      camDist: 4.80,
+      showSph3D: true,
+      showContours: true,
+      autoAnim: true,
+      animPhase: 0.35,
+      timeSec: 0
+    };
+    const state = Object.assign({}, DEFAULT_STATE);
+
+    let destroyed = false;
+    let loop = null;
+
+    function renderFrame() {
+      if (destroyed) return;
+      const { width, height } = capSize(canvas);
+      // viewport: (width, height, branchMode, timeSec)
+      uniformData[0] = width;
+      uniformData[1] = height;
+      uniformData[2] = state.branchMode;
+      uniformData[3] = state.timeSec;
+      // ikParams: (targetU, targetV, L1, L2)
+      uniformData[4] = state.targetU;
+      uniformData[5] = state.targetV;
+      uniformData[6] = state.L1;
+      uniformData[7] = state.L2;
+      // tilt: (tiltPitch, tiltYaw, focal, camDist)
+      uniformData[8] = state.tiltPitch;
+      uniformData[9] = state.tiltYaw;
+      uniformData[10] = state.focal;
+      uniformData[11] = state.camDist;
+      // flags: (show3DSpheres, showContours, 0, 0)
+      uniformData[12] = state.showSph3D ? 1.0 : 0.0;
+      uniformData[13] = state.showContours ? 1.0 : 0.0;
+      uniformData[14] = 0.0;
+      uniformData[15] = 0.0;
+
+      device.queue.writeBuffer(uniformBuf, 0, uniformData);
+
+      const encoder = device.createCommandEncoder();
+      const cpass = encoder.beginComputePass();
+      cpass.setPipeline(computePipeline);
+      cpass.setBindGroup(0, computeBG);
+      cpass.dispatchWorkgroups(1);
+      cpass.end();
+
+      const view = context.getCurrentTexture().createView();
+      const rpass = encoder.beginRenderPass({
+        colorAttachments: [{
+          view,
+          loadOp: "clear",
+          storeOp: "store",
+          clearValue: { r: 0.955, g: 0.949, b: 0.933, a: 1.0 }
+        }]
+      });
+      rpass.setPipeline(renderPipeline);
+      rpass.setBindGroup(0, renderBG0);
+      rpass.setBindGroup(1, renderBG1);
+      rpass.draw(3);
+      rpass.end();
+
+      device.queue.submit([encoder.finish()]);
+    }
+
+    // Header actions
+    actions.innerHTML = "";
+    const pauseBtn = document.createElement("button");
+    pauseBtn.type = "button";
+    pauseBtn.className = "pbtn";
+    pauseBtn.textContent = langPack.demoPause;
+
+    const resetBtn = document.createElement("button");
+    resetBtn.type = "button";
+    resetBtn.className = "pbtn";
+    resetBtn.textContent = langPack.demoReset;
+
+    const stopBtn = document.createElement("button");
+    stopBtn.type = "button";
+    stopBtn.className = "pbtn";
+    stopBtn.textContent = langPack.demoStop;
+
+    actions.appendChild(pauseBtn);
+    actions.appendChild(resetBtn);
+    actions.appendChild(stopBtn);
+
+    function pauseAuto() {
+      if (state.autoAnim) {
+        state.autoAnim = false;
+        pauseBtn.textContent = langPack.demoResume;
+        if (loop) loop.pause();
+      }
+    }
+
+    // Interactive HUD
+    hud.innerHTML = "";
+    hud.classList.remove("step-hidden");
+    canvas.style.cursor = "grab";
+
+    function addSlider(labelText, min, max, step, initVal, onChange) {
+      const wrap = document.createElement("label");
+      wrap.className = "demo-ctrl";
+      const lbl = document.createElement("span");
+      lbl.className = "demo-ctrl-label";
+      lbl.textContent = labelText;
+      const input = document.createElement("input");
+      input.type = "range";
+      input.className = "demo-range";
+      input.min = String(min);
+      input.max = String(max);
+      input.step = String(step);
+      input.value = String(initVal);
+      const val = document.createElement("span");
+      val.className = "demo-ctrl-val";
+      val.textContent = Number(initVal).toFixed(2);
+      input.addEventListener("input", () => {
+        const v = parseFloat(input.value);
+        val.textContent = v.toFixed(2);
+        onChange(v);
+        renderFrame();
+      });
+      wrap.appendChild(lbl);
+      wrap.appendChild(input);
+      wrap.appendChild(val);
+      hud.appendChild(wrap);
+      return {
+        set(v) {
+          input.value = String(v);
+          val.textContent = Number(v).toFixed(2);
+        }
+      };
+    }
+
+    // Elbow branch switcher: Both / p_+ / p_-
+    const branchGroup = document.createElement("div");
+    branchGroup.className = "demo-mode-group";
+    const branchLabels = ja
+      ? ["両表示 p±", "肘 p₊", "肘 p₋"]
+      : ["Both p±", "Elbow p₊", "Elbow p₋"];
+    const branchBtns = branchLabels.map((txt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (idx === state.branchMode ? " active" : "");
+      btn.textContent = txt;
+      btn.addEventListener("click", () => {
+        state.branchMode = idx;
+        branchBtns.forEach((b, i) => b.classList.toggle("active", i === idx));
+        renderFrame();
+      });
+      branchGroup.appendChild(btn);
+      return btn;
+    });
+    hud.appendChild(branchGroup);
+
+    const l1Slider = addSlider(
+      "L₁",
+      0.40, 1.40, 0.05, state.L1,
+      (v) => { state.L1 = v; }
+    );
+    const l2Slider = addSlider(
+      "L₂",
+      0.30, 1.30, 0.05, state.L2,
+      (v) => { state.L2 = v; }
+    );
+    const pitchSlider = addSlider(
+      ja ? "平面傾き X" : "Plane Tilt X",
+      -1.10, 1.10, 0.02, state.tiltPitch,
+      (v) => { state.tiltPitch = v; }
+    );
+    const yawSlider = addSlider(
+      ja ? "平面傾き Y" : "Plane Tilt Y",
+      -1.10, 1.10, 0.02, state.tiltYaw,
+      (v) => { state.tiltYaw = v; }
+    );
+
+    // Quick preset buttons (Tangency, Unreachable Clamp, Wall 3 Benchmark)
+    const presetGroup = document.createElement("div");
+    presetGroup.className = "demo-mode-group";
+
+    const tanBtn = document.createElement("button");
+    tanBtn.type = "button";
+    tanBtn.className = "pbtn";
+    tanBtn.textContent = ja ? "接点 (𝒫²=0)" : "Tangency (𝒫²=0)";
+    tanBtn.addEventListener("click", () => {
+      pauseAuto();
+      state.targetU = state.L1 + state.L2;
+      state.targetV = 0.0;
+      renderFrame();
+    });
+    presetGroup.appendChild(tanBtn);
+
+    const clampBtn = document.createElement("button");
+    clampBtn.type = "button";
+    clampBtn.className = "pbtn";
+    clampBtn.textContent = ja ? "到達不能クランプ" : "Auto-Clamp";
+    clampBtn.addEventListener("click", () => {
+      pauseAuto();
+      // Exact 3-4-5 unit direction (0.8, 0.6) stays strictly inside the tilted board
+      // even at max L1 + L2 = 2.70 (rFar = 3.08 > 2.70 => guaranteed P^2 < 0 clamp).
+      const rFar = Math.min(3.08, state.L1 + state.L2 + 0.50);
+      state.targetU = rFar * 0.80;
+      state.targetV = rFar * 0.60;
+      renderFrame();
+    });
+    presetGroup.appendChild(clampBtn);
+
+    const wall3Btn = document.createElement("button");
+    wall3Btn.type = "button";
+    wall3Btn.className = "pbtn";
+    wall3Btn.textContent = ja ? "壁3反例" : "Wall 3";
+    wall3Btn.addEventListener("click", () => {
+      pauseAuto();
+      state.L1 = 1.20;
+      state.L2 = 1.20;
+      state.targetU = 0.80; // 0.4x similar to (c2=(2,0), L1=L2=3) -> p_+- = (0.4, -+0.8*sqrt(2))
+      state.targetV = 0.0;
+      state.tiltPitch = 0.0;
+      state.tiltYaw = 0.0;
+      state.branchMode = 0;
+      l1Slider.set(state.L1);
+      l2Slider.set(state.L2);
+      pitchSlider.set(state.tiltPitch);
+      yawSlider.set(state.tiltYaw);
+      branchBtns.forEach((b, i) => b.classList.toggle("active", i === 0));
+      renderFrame();
+    });
+    presetGroup.appendChild(wall3Btn);
+    hud.appendChild(presetGroup);
+
+    // Toggle for translucent 3D dual spheres S_1, S_2 (@NSA.UnlockPointPair(4))
+    const sphWrap = document.createElement("label");
+    sphWrap.className = "demo-ctrl demo-ctrl-check";
+    const sphChk = document.createElement("input");
+    sphChk.type = "checkbox";
+    sphChk.checked = state.showSph3D;
+    sphChk.addEventListener("change", () => {
+      state.showSph3D = sphChk.checked;
+      renderFrame();
+    });
+    const sphLbl = document.createElement("span");
+    sphLbl.textContent = ja ? "3D球殻 S₁,S₂" : "3D Spheres";
+    sphWrap.appendChild(sphChk);
+    sphWrap.appendChild(sphLbl);
+    hud.appendChild(sphWrap);
+
+    // Pointer drag: intersect camera ray with the Cayley-tilted work plane Pi = n
+    // (Exact match to cs_solve_ik's rational Cayley rotor U(tiltPitch e23 + tiltYaw e31))
+    function computeWorkPlaneBasis(pitch, yaw) {
+      const tx = 0.25 * pitch;
+      const ty = 0.25 * yaw;
+      const invA = 1.0 / (1.0 + tx * tx + ty * ty);
+      const s  = (1.0 - tx * tx - ty * ty) * invA;
+      const qx = (-2.0 * tx) * invA;
+      const qy = (-2.0 * ty) * invA;
+      // Rotate vector v via R v R~ = v + 2*s*(v x q) + 2*((v x q) x q), q = (qx, qy, 0)
+      function rot(vx, vy, vz) {
+        const cx1 = -vz * qy;
+        const cy1 =  vz * qx;
+        const cz1 =  vx * qy - vy * qx;
+        const cx2 = -cz1 * qy;
+        const cy2 =  cz1 * qx;
+        const cz2 =  cx1 * qy - cy1 * qx;
+        return [
+          vx + 2.0 * (s * cx1 + cx2),
+          vy + 2.0 * (s * cy1 + cy2),
+          vz + 2.0 * (s * cz1 + cz2)
+        ];
+      }
+      return { uX: rot(1, 0, 0), uY: rot(0, 1, 0), n: rot(0, 0, 1) };
+    }
+
+    let dragging = false;
+    function handlePointerAt(ev) {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const nx = ev.clientX - rect.left;
+      const ny = ev.clientY - rect.top;
+      const minDim = Math.min(rect.width, rect.height);
+      const sx =  (nx - 0.5 * rect.width) * (2.0 / minDim);
+      const sy = -(ny - 0.5 * rect.height) * (2.0 / minDim);
+      const dx = sx;
+      const dy = sy;
+      const dz = -state.focal;
+
+      const { uX, uY, n } = computeWorkPlaneBasis(state.tiltPitch, state.tiltYaw);
+      const den = n[0] * dx + n[1] * dy + n[2] * dz;
+      if (Math.abs(den) < 1e-5) return;
+      const tHit = -(n[2] * state.camDist) / den;
+      if (tHit <= 0.25) return;
+
+      const hx = tHit * dx;
+      const hy = tHit * dy;
+      const hz = state.camDist + tHit * dz;
+      const lu = hx * uX[0] + hy * uX[1] + hz * uX[2];
+      const lv = hx * uY[0] + hy * uY[1] + hz * uY[2];
+
+      state.targetU = Math.max(-2.60, Math.min(2.60, lu));
+      state.targetV = Math.max(-1.88, Math.min(1.88, lv));
+      pauseAuto();
+      renderFrame();
+    }
+
+    function onPointerDown(ev) {
+      ev.preventDefault();
+      dragging = true;
+      canvas.style.cursor = "grabbing";
+      if (canvas.setPointerCapture) {
+        try { canvas.setPointerCapture(ev.pointerId); } catch (_) {}
+      }
+      handlePointerAt(ev);
+    }
+    function onPointerMove(ev) {
+      if (!dragging) return;
+      handlePointerAt(ev);
+    }
+    function onPointerUp(ev) {
+      if (!dragging) return;
+      dragging = false;
+      canvas.style.cursor = "grab";
+      if (canvas.releasePointerCapture) {
+        try { canvas.releasePointerCapture(ev.pointerId); } catch (_) {}
+      }
+    }
+    canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("pointermove", onPointerMove);
+    canvas.addEventListener("pointerup", onPointerUp);
+    canvas.addEventListener("pointercancel", onPointerUp);
+
+    loop = makeLoop((dt) => {
+      if (state.autoAnim) {
+        state.timeSec += dt;
+        state.animPhase += dt * 0.58;
+        const p = state.animPhase;
+        // Smoothly sweep through reachable interior, tangency ring, and unreachable clamp zone
+        const r = 1.24 + 0.88 * Math.sin(p * 0.82);
+        state.targetU = r * Math.cos(p * 0.50);
+        state.targetV = r * Math.sin(p * 0.50) * 0.72;
+      }
+      renderFrame();
+    });
+
+    pauseBtn.addEventListener("click", () => {
+      state.autoAnim = !state.autoAnim;
+      if (state.autoAnim) {
+        pauseBtn.textContent = langPack.demoPause;
+        loop.start();
+      } else {
+        pauseBtn.textContent = langPack.demoResume;
+        loop.pause();
+        renderFrame();
+      }
+    });
+
+    resetBtn.addEventListener("click", () => {
+      Object.assign(state, DEFAULT_STATE);
+      l1Slider.set(state.L1);
+      l2Slider.set(state.L2);
+      pitchSlider.set(state.tiltPitch);
+      yawSlider.set(state.tiltYaw);
+      sphChk.checked = state.showSph3D;
+      branchBtns.forEach((b, i) => b.classList.toggle("active", i === state.branchMode));
       pauseBtn.textContent = langPack.demoPause;
       loop.start();
       renderFrame();

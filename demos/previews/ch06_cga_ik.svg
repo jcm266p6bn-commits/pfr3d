@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-label="DEMO.Ch06IK Closed-Form Two-Link CGA-IK Preview">
+  <defs>
+    <clipPath id="ch06-p1"><rect x="28" y="76" width="554" height="314" rx="6"/></clipPath>
+    <clipPath id="ch06-p2"><rect x="598" y="76" width="334" height="150" rx="6"/></clipPath>
+    <clipPath id="ch06-p3"><rect x="598" y="240" width="334" height="150" rx="6"/></clipPath>
+    <radialGradient id="s1Halo" cx="42%" cy="36%" r="65%">
+      <stop offset="0%" stop-color="#4068b5" stop-opacity="0.02"/>
+      <stop offset="78%" stop-color="#3459a3" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#27498c" stop-opacity="0.22"/>
+    </radialGradient>
+    <radialGradient id="s2Halo" cx="42%" cy="36%" r="65%">
+      <stop offset="0%" stop-color="#d65845" stop-opacity="0.02"/>
+      <stop offset="78%" stop-color="#c9493a" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#b53a2c" stop-opacity="0.22"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Background & Header -->
+  <rect width="960" height="540" fill="#f6f4ee"/>
+  <text x="28" y="36" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#176b5e">DEMO.Ch06IK</text>
+  <text x="134" y="36" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif" font-size="15.5" font-weight="700" fill="#1d2024">Trigonometry-Free Closed-Form 3D Two-Link IK via Local CGA Lifting</text>
+  <text x="28" y="57" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif" font-size="11.5" fill="#5c626b">Inaugural RealAlg EDSL demo (sqrt unlocked; ZERO sin/cos/atan2, ZERO 4&#x00D7;4 matrices) &#x2014; drag target c&#x2082; on tilted 3D plane &#x03A0;</text>
+
+  <!-- ========================================================= -->
+  <!-- Panel 1 (Main Left): 3D Tilted Work Plane + 2 Elbows p_+- -->
+  <!-- ========================================================= -->
+  <rect x="28" y="76" width="554" height="314" rx="6" fill="#efece4" stroke="#cbc5b7" stroke-width="1.2"/>
+  <g clip-path="url(#ch06-p1)">
+    <!-- Tilted work plane board Pi = M e3 M~ -->
+    <polygon points="174.26,324.08 462.80,372.26 505.21,80.97 124.62,101.27" fill="#f5ece7" stroke="#8e887d" stroke-width="1.4"/>
+    <!-- Reachable annulus P^2 > 0 projected onto tilted plane -->
+    <polygon points="294.38,347.40 301.02,348.36 308.09,349.05 315.58,349.38 323.50,349.29 331.86,348.69 340.61,347.47 349.73,345.52 359.15,342.74 368.79,338.98 378.53,334.13 388.20,328.05 397.63,320.64 406.59,311.81 414.80,301.51 422.00,289.75 427.87,276.61 432.16,262.23 434.61,246.84 435.04,230.73 433.37,214.26 429.58,197.82 423.77,181.79 416.14,166.53 406.96,152.35 396.52,139.48 385.16,128.09 373.21,118.24 360.97,109.94 348.71,103.14 336.63,97.75 324.92,93.64 313.68,90.67 303.02,88.69 292.97,87.58 283.57,87.20 274.82,87.43 266.24,88.21 257.40,89.63 248.37,91.76 239.21,94.67 230.03,98.45 220.92,103.16 212.02,108.86 203.47,115.57 195.42,123.33 188.03,132.10 181.47,141.85 175.88,152.51 171.39,163.95 168.13,176.05 166.15,188.63 165.52,201.51 166.22,214.50 168.23,227.41 171.46,240.05 175.81,252.25 181.15,263.88 187.34,274.82 194.23,284.99 201.67,294.32 209.51,302.80 217.62,310.42 225.88,317.18 234.18,323.13 242.43,328.31 250.56,332.76 258.51,336.55 266.24,339.72 273.71,342.33 280.90,344.45 287.80,346.12" fill="#cce9e2" stroke="#177363" stroke-width="1.5"/>
+    <polygon points="287.16,251.46 289.03,251.52 291.08,251.34 293.26,250.82 295.52,249.88 297.72,248.43 299.72,246.40 301.30,243.78 302.27,240.66 302.48,237.20 301.87,233.66 300.51,230.29 298.56,227.31 296.24,224.86 293.75,222.97 291.27,221.62 288.91,220.72 286.74,220.21 284.79,219.98 282.87,219.98 280.78,220.24 278.58,220.85 276.34,221.91 274.20,223.48 272.31,225.62 270.87,228.30 270.06,231.44 269.99,234.83 270.69,238.26 272.07,241.48 273.98,244.31 276.22,246.65 278.59,248.45 280.96,249.77 283.21,250.66 285.29,251.20" fill="#f5ece7" stroke="#177363" stroke-width="1.2"/>
+    <!-- Dual sphere cross-sections S_1 and S_2 on work plane -->
+    <polygon points="290.98,302.21 294.91,302.63 299.06,302.85 303.43,302.83 308.03,302.54 312.82,301.92 317.80,300.91 322.92,299.46 328.15,297.50 333.40,294.97 338.62,291.81 343.70,287.97 348.53,283.41 352.98,278.11 356.92,272.07 360.21,265.33 362.72,257.96 364.33,250.06 364.96,241.76 364.55,233.22 363.09,224.63 360.62,216.16 357.21,207.98 352.98,200.25 348.05,193.09 342.57,186.59 336.71,180.82 330.59,175.79 324.37,171.49 318.14,167.91 312.00,165.00 306.04,162.70 300.30,160.95 294.82,159.69 289.63,158.85 284.73,158.38 280.15,158.22 275.62,158.34 270.91,158.76 266.05,159.52 261.07,160.69 256.00,162.29 250.91,164.38 245.85,167.00 240.90,170.19 236.14,173.98 231.66,178.37 227.57,183.37 223.95,188.95 220.91,195.08 218.52,201.68 216.87,208.68 216.00,215.96 215.94,223.43 216.68,230.94 218.21,238.40 220.47,245.67 223.40,252.65 226.90,259.26 230.88,265.42 235.26,271.09 239.92,276.24 244.78,280.86 249.76,284.94 254.77,288.50 259.77,291.58 264.69,294.19 269.50,296.37 274.16,298.17 278.65,299.61 282.96,300.75 287.07,301.60" fill="none" stroke="#2b559e" stroke-width="1.9"/>
+    <polygon points="371.07,274.64 374.74,274.91 378.64,275.01 382.77,274.88 387.13,274.50 391.70,273.82 396.46,272.79 401.40,271.36 406.46,269.47 411.59,267.07 416.72,264.11 421.76,260.56 426.62,256.38 431.18,251.56 435.30,246.11 438.87,240.07 441.76,233.51 443.85,226.51 445.07,219.20 445.35,211.73 444.67,204.24 443.06,196.88 440.57,189.81 437.29,183.16 433.34,177.01 428.84,171.45 423.93,166.52 418.73,162.24 413.37,158.60 407.95,155.57 402.56,153.11 397.26,151.18 392.13,149.71 387.19,148.67 382.47,147.99 377.99,147.62 373.76,147.52 369.56,147.66 365.15,148.06 360.57,148.77 355.84,149.82 350.98,151.25 346.03,153.11 341.06,155.44 336.13,158.27 331.30,161.62 326.67,165.51 322.33,169.93 318.38,174.88 314.90,180.31 311.99,186.17 309.73,192.38 308.17,198.85 307.36,205.49 307.31,212.18 308.02,218.81 309.45,225.28 311.54,231.48 314.22,237.35 317.42,242.82 321.03,247.84 324.98,252.38 329.17,256.44 333.52,260.02 337.96,263.12 342.42,265.78 346.86,268.03 351.22,269.89 355.49,271.40 359.62,272.60 363.60,273.51 367.42,274.18" fill="none" stroke="#c9493a" stroke-width="1.9"/>
+    <!-- Translucent 3D glass sphere silhouettes (@NSA.UnlockPointPair(4)) -->
+    <circle cx="286.00" cy="236.00" r="78.18" fill="url(#s1Halo)" stroke="#2b559e" stroke-opacity="0.34" stroke-width="1.0"/>
+    <circle cx="372.32" cy="215.49" r="67.57" fill="url(#s2Halo)" stroke="#c9493a" stroke-opacity="0.34" stroke-width="1.0"/>
+    <!-- Baseline c1 -> c2 & Radical line S_1 - S_2 -->
+    <line x1="286.00" y1="236.00" x2="372.32" y2="215.49" stroke="#5a626e" stroke-width="1.2"/>
+    <line x1="307.47" y1="127.35" x2="368.73" y2="306.01" stroke="#39414c" stroke-width="1.1" stroke-dasharray="5 3"/>
+    <!-- Chord p_+ <-> p_- -->
+    <line x1="357.03" y1="271.88" x2="322.15" y2="170.14" stroke="#db8f1b" stroke-width="2.6"/>
+    <!-- Secondary branch p_- arm (cobalt/plum) -->
+    <line x1="286.00" y1="236.00" x2="322.15" y2="170.14" stroke="#4f6ab3" stroke-width="5.0" stroke-linecap="round"/>
+    <line x1="322.15" y1="170.14" x2="372.32" y2="215.49" stroke="#8e589e" stroke-width="4.4" stroke-linecap="round"/>
+    <!-- Primary branch p_+ arm (teal/amber) -->
+    <line x1="286.00" y1="236.00" x2="357.03" y2="271.88" stroke="#1b7c74" stroke-width="6.8" stroke-linecap="round"/>
+    <line x1="357.03" y1="271.88" x2="372.32" y2="215.49" stroke="#d68428" stroke-width="6.0" stroke-linecap="round"/>
+    <!-- Work-plane 3D normal vector n from shoulder c1 -->
+    <line x1="286.00" y1="236.00" x2="270.70" y2="254.91" stroke="#27498c" stroke-width="2.0" stroke-linecap="round"/>
+    <circle cx="270.70" cy="254.91" r="3.2" fill="#27498c"/>
+    <text x="276.70" y="260.91" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#27498c">n</text>
+    <!-- Joints: shoulder c1, midpoint m, elbows p_+/p_-, target c2 -->
+    <circle cx="340.30" cy="223.10" r="5.0" fill="#e59a1e" stroke="#1f242b" stroke-width="1.4"/>
+    <circle cx="286.00" cy="236.00" r="6.2" fill="#27498c" stroke="#f8f6f0" stroke-width="1.6"/>
+    <circle cx="357.03" cy="271.88" r="6.8" fill="#129478" stroke="#162028" stroke-width="1.6"/>
+    <circle cx="322.15" cy="170.14" r="6.0" fill="#7a4499" stroke="#162028" stroke-width="1.5"/>
+    <circle cx="372.32" cy="215.49" r="6.8" fill="#fbfaf6" stroke="#c94234" stroke-width="2.8"/>
+    <!-- Labels -->
+    <text x="42" y="97" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700" fill="#176b5e">Tilted 3D Work Plane &#x03A0; (Cayley + Spin Normalize)</text>
+    <text x="367.03" y="275.88" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700" fill="#0f6956">p&#x208A;</text>
+    <text x="332.15" y="173.14" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700" fill="#5d2f7a">p&#x208B;</text>
+    <text x="322.30" y="215.10" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#9e6508">m</text>
+    <text x="264.00" y="226.00" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#23427a">c&#x2081;</text>
+    <text x="382.32" y="209.49" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#b83428">c&#x2082;</text>
+    <text x="42" y="377" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#2c333d">&#x1D4AB;&#x00B2; = 0.58 &gt; 0   |   L&#x2081;=1.00, L&#x2082;=0.78   |   Both branches p&#x208A; &amp; p&#x208B;</text>
+  </g>
+
+  <!-- ========================================================= -->
+  <!-- Panel 2 (Top-Right): Wall 3 Exact Benchmark               -->
+  <!-- ========================================================= -->
+  <rect x="598" y="76" width="334" height="150" rx="6" fill="#f4f9f7" stroke="#cbc5b7" stroke-width="1.2"/>
+  <g clip-path="url(#ch06-p2)">
+    <circle cx="698.00" cy="156.00" r="57" fill="none" stroke="#2b559e" stroke-opacity="0.65" stroke-width="1.4"/>
+    <circle cx="736.00" cy="156.00" r="57" fill="none" stroke="#c9493a" stroke-opacity="0.65" stroke-width="1.4"/>
+    <line x1="717.00" y1="88" x2="717.00" y2="216" stroke="#db8f1b" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <line x1="698.00" y1="156.00" x2="717.00" y2="209.74" stroke="#1b7c74" stroke-width="3.2" stroke-linecap="round"/>
+    <line x1="717.00" y1="209.74" x2="736.00" y2="156.00" stroke="#d68428" stroke-width="3.0" stroke-linecap="round"/>
+    <line x1="698.00" y1="156.00" x2="717.00" y2="102.26" stroke="#4f6ab3" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="717.00" y1="102.26" x2="736.00" y2="156.00" stroke="#8e589e" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="698.00" cy="156.00" r="3.8" fill="#27498c"/>
+    <circle cx="736.00" cy="156.00" r="4.2" fill="#fbfaf6" stroke="#c94234" stroke-width="2.0"/>
+    <circle cx="717.00" cy="156.00" r="3.6" fill="#e59a1e"/>
+    <circle cx="717.00" cy="209.74" r="4.5" fill="#129478"/>
+    <circle cx="717.00" cy="102.26" r="4.2" fill="#7a4499"/>
+    <text x="610" y="95" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#176b5e">Wall 3 Unlocked (@NSA.CGA2LinkIK)</text>
+    <text x="798" y="124" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#2c333d">c&#x2082;=(2,0), L&#x2081;=L&#x2082;=3</text>
+    <text x="798" y="142" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#2c333d">&#x1D4AB;&#x00B2; = 32,  v&#x00B2; = 4</text>
+    <text x="798" y="162" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="700" fill="#0f6956">p&#x208A;=(1, &#x2212;2&#x221A;2)</text>
+    <text x="798" y="180" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="700" fill="#5d2f7a">p&#x208B;=(1, +2&#x221A;2)</text>
+    <text x="798" y="204" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#5c626b">m = (1, 0) rational</text>
+  </g>
+
+  <!-- ========================================================= -->
+  <!-- Panel 3 (Bottom-Right): Unreachable Auto-Clamp            -->
+  <!-- ========================================================= -->
+  <rect x="598" y="240" width="334" height="150" rx="6" fill="#f5ede9" stroke="#cbc5b7" stroke-width="1.2"/>
+  <g clip-path="url(#ch06-p3)">
+    <!-- Outer reachable boundary r = L1 + L2 = 1.72 -->
+    <circle cx="654.00" cy="326.00" r="154.80" fill="#d2ece5" stroke="#177363" stroke-width="1.4"/>
+    <circle cx="654.00" cy="326.00" r="25.20" fill="#f5ede9" stroke="#177363" stroke-width="1.1"/>
+    <!-- Clamp tether c2Eff -> c2Raw -->
+    <line x1="804.72" y1="290.70" x2="853.80" y2="279.20" stroke="#c93832" stroke-width="2.2" stroke-dasharray="5 3"/>
+    <!-- Fully extended clamped arm c1 -> elbow -> c2Eff -->
+    <line x1="654.00" y1="326.00" x2="741.63" y2="305.47" stroke="#14855a" stroke-width="5.0" stroke-linecap="round"/>
+    <line x1="741.63" y1="305.47" x2="804.72" y2="290.70" stroke="#20a372" stroke-width="4.4" stroke-linecap="round"/>
+    <circle cx="654.00" cy="326.00" r="4.5" fill="#27498c"/>
+    <circle cx="741.63" cy="305.47" r="5.0" fill="#0f9e5e" stroke="#162028" stroke-width="1.3"/>
+    <circle cx="804.72" cy="290.70" r="5.0" fill="#128c64" stroke="#fbfaf6" stroke-width="1.6"/>
+    <circle cx="763.15" cy="300.43" r="3.6" fill="#c23b49"/>
+    <circle cx="853.80" cy="279.20" r="5.5" fill="#fbfaf6" stroke="#c93832" stroke-width="2.2"/>
+    <text x="610" y="259" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#9e322c">Unreachable Zone (&#x1D4AB;&#x00B2; &lt; 0) Auto-Clamp</text>
+    <text x="610" y="378" font-family="ui-monospace, Menlo, monospace" font-size="9.2" fill="#4b525c">&#x1D4AB;&#x00B2;=-2.87 &#x2192; snaps c&#x2082; to &#x1D4AB;&#x00B2;=0 boundary (p&#x208A;=p&#x208B;)</text>
+  </g>
+
+  <!-- Bottom Technical Summary Bar (3 balanced columns) -->
+  <rect x="28" y="404" width="904" height="112" rx="6" fill="#ffffff" stroke="#d5cfc2" stroke-width="1.2"/>
+  <text x="44" y="428" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700" fill="#242930">1. Point-Pair Split (@NSA.UnlockPointPair)</text>
+  <text x="44" y="448" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#4b525c">p&#x00B1; = (&#x1D4AB; &#x00B1; &#x221A;&#x1D4AB;&#x00B2;) v&#x207B;&#x00B9;,   v = &#x2212;e_&#x221E; &#x00B7; &#x1D4AB;</text>
+  <text x="44" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" fill="#5d646e">p&#x00B1;&#x00B2; = 0, p&#x00B1;&#x00B7;e_&#x221E; = &#x2212;1, single CSE-shared sqrt</text>
+  <text x="44" y="498" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#176b5e">Interactive: Drag c&#x2082; directly on tilted plane</text>
+
+  <line x1="330" y1="416" x2="330" y2="504" stroke="#e5e0d4" stroke-width="1"/>
+  <text x="346" y="428" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700" fill="#242930">2. Closed-Form 2-Link IK (@NSA.CGA2LinkIK)</text>
+  <text x="346" y="448" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#4b525c">&#x1D4AB;&#x00B2; &gt; 0 (2 elbows) / = 0 (1) / &lt; 0 (clamp)</text>
+  <text x="346" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" fill="#5d646e">Arbitrary tilted 3D plane &#x03A0; = M e&#x2083; M&#x0303;</text>
+  <text x="346" y="498" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#176b5e">HUD: L&#x2081;/L&#x2082;, Plane Tilt, Branch p&#x208A;/p&#x208B;/Both</text>
+
+  <line x1="632" y1="416" x2="632" y2="504" stroke="#e5e0d4" stroke-width="1"/>
+  <text x="648" y="428" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700" fill="#242930">3. RealAlg EDSL Tier (@ADD.EDSLSplit)</text>
+  <text x="648" y="448" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#4b525c">RatAlg + sqrt ONLY (zero sin/cos/atan2)</text>
+  <text x="648" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" fill="#5d646e">Also runs @NSA.UnlockSpin &amp; CGA ray-sphere</text>
+  <text x="648" y="498" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#7d7970">Generated by Haskell RealAlg EDSL</text>
+</svg>

@@ -388,6 +388,8 @@
     supseteq: "⊇",
     subset: "⊂",
     supset: "⊃",
+    subsetneq: "⊊",
+    supsetneq: "⊋",
     sqsubseteq: "⊑",
     sqsupseteq: "⊒",
     sqcap: "⊓",
@@ -2284,6 +2286,32 @@
     let suppressHashChange = false;
     let tocSearchQuery = "";
 
+    function texExprToPlain(tex) {
+      let s = String(tex || "");
+      s = s.replace(/\\osub\s*\{[^}]*\}/g, "");
+      s = s.replace(/\\mathcal\s*\{([^}]*)\}/g, (_, g) => mapAlphabet(g, MATH_CAL));
+      s = s.replace(/\\mathbb\s*\{([^}]*)\}/g, (_, g) => mapAlphabet(g, MATH_BB));
+      s = s.replace(/\\(?:mathrm|operatorname|mathsf|mathbf|text|textrm|textit|bar|overline|hat|widehat|vec|tilde|widetilde|dot|ddot)\s*\{([^}]*)\}/g, "$1");
+      s = s.replace(/\\([a-zA-Z]+)/g, (_, cmd) => {
+        if (SIZE_MODIFIERS.has(cmd)) return "";
+        if (TEX_SYMBOLS[cmd]) return " " + TEX_SYMBOLS[cmd] + " ";
+        if (OPERATOR_WORDS.has(cmd)) return cmd;
+        return cmd;
+      });
+      s = s.replace(/\\[,;:! ]/g, " ");
+      s = s.replace(/\{\}\s*\^\s*\*/g, "*");
+      s = s.replace(/\^\s*\{?\*\}?/g, "*");
+      s = s.replace(/[{}]/g, "");
+      return s.replace(/\s+/g, " ").trim();
+    }
+
+    function texToPlainText(str) {
+      return String(str || "")
+        .replace(/\$([^$]+)\$/g, (_, inner) => texExprToPlain(inner))
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
     function plainSearchText(str) {
       return String(str || "")
         .replace(/\\osub\s*\{[^}]*\}/g, "")
@@ -2384,7 +2412,7 @@
         || activeChapter.h1Text
         || activeChapter.label
         || document.title;
-      document.title = pageTitle;
+      document.title = texToPlainText(pageTitle);
 
       if (rOpts.updateHash) {
         syncUrlHash(currentChapterId, currentLang, rOpts.jumpDeclId || null, Boolean(rOpts.replaceHash));
@@ -2419,7 +2447,7 @@
 <header class="topbar">
   <div class="topbar-left">
     ${tocBtnHtml}
-    <div class="topbar-title">${escHtml(pageTitle)}</div>
+    <div class="topbar-title">${renderer.renderRich(pageTitle)}</div>
   </div>
   <div class="topbar-controls">
     ${langSwitchHtml}
@@ -2603,7 +2631,8 @@
               const secPart = entry.sec ? langPack.tocSearchSecLabel(entry.sec) : "";
               const hay = (
                 entry.id + " " + entry.name + " " + plainSearchText(entry.name) +
-                " " + kindLabel + " " + chLabel + " " + (entry.sec || "") + " " + secPart
+                " " + kindLabel + " " + chLabel + " " + plainSearchText(chLabel) + " " + texToPlainText(chLabel) +
+                " " + (entry.sec || "") + " " + secPart
               ).toLowerCase();
               return { entry, kindLabel, chLabel, secPart, hay };
             });
@@ -2629,10 +2658,15 @@
                 return;
               }
               const listHtml = hits.map(({ entry, kindLabel, chLabel, secPart }) => {
-                const metaText = (isMultiChapter && chLabel)
-                  ? (secPart ? `${chLabel} · ${secPart}` : chLabel)
-                  : secPart;
-                const metaHtml = metaText ? `<span class="toc-search-meta">${escHtml(metaText)}</span>` : "";
+                let metaHtml = "";
+                if (isMultiChapter && chLabel) {
+                  const chRendered = renderer.renderRich(chLabel);
+                  metaHtml = secPart
+                    ? `<span class="toc-search-meta">${chRendered} · ${escHtml(secPart)}</span>`
+                    : `<span class="toc-search-meta">${chRendered}</span>`;
+                } else if (secPart) {
+                  metaHtml = `<span class="toc-search-meta">${escHtml(secPart)}</span>`;
+                }
                 return `<li class="toc-search-item"><button type="button" class="toc-search-btn" data-ref="${escHtml(entry.id)}"><span class="toc-search-top"><span class="toc-search-kind">${escHtml(kindLabel)}</span><span class="toc-search-id">${escHtml(entry.id)}</span></span><span class="toc-search-name">${renderer.renderRich(entry.name)}</span>${metaHtml}</button></li>`;
               }).join("");
               sResults.innerHTML = `${countHtml}<ul class="toc-search-list">${listHtml}</ul>`;
@@ -2701,7 +2735,7 @@ ${listOrNone(dag.previewRefs, (x) => langPack.dagPreviewItem(x.where, x.id))}`;
         const badge = langPack.kinds[info.kind] || info.kind;
         const isOtherChapter = !info.external && info.chapterId !== currentChapterId;
         const metaText = langPack.drawerMeta(
-          info.chapterLabel,
+          texToPlainText(info.chapterLabel),
           info.sec,
           info.id,
           isOtherChapter,
@@ -2722,7 +2756,7 @@ ${listOrNone(dag.previewRefs, (x) => langPack.dagPreviewItem(x.where, x.id))}`;
             const ci = dag.registry.get(cid) || dag.extMap.get(cid);
             const cname = ci ? ci.name : cid;
             const chCue = (ci && !ci.external && ci.chapterId !== info.chapterId)
-              ? `<span class="dep-chip-ch">${escHtml(ci.chapterLabel)}</span>`
+              ? `<span class="dep-chip-ch">${renderer.renderRich(ci.chapterLabel)}</span>`
               : "";
             return `<button type="button" class="dep-chip" data-ref="${escHtml(cid)}">${renderer.renderRich(cname)}${chCue}</button>`;
           }).join("")}</div>`;
@@ -2744,7 +2778,7 @@ ${listOrNone(dag.previewRefs, (x) => langPack.dagPreviewItem(x.where, x.id))}`;
           : `<p class="drawer-empty">${escHtml(langPack.drawerNoUsedBy)}</p>`;
 
         const jumpLabel = isOtherChapter
-          ? langPack.drawerJumpChapter(info.chapterLabel)
+          ? langPack.drawerJumpChapter(texToPlainText(info.chapterLabel))
           : langPack.drawerJump;
         const jumpBtn = !info.external
           ? `<div style="margin-bottom:0.8rem"><button type="button" class="pbtn" data-jump-id="${escHtml(info.id)}">${escHtml(jumpLabel)}</button></div>`
