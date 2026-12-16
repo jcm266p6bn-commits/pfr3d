@@ -1,0 +1,182 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-label="DEMO.Ch08Screw Spin(3,0,1) Exp/Log, ScLERP &amp; Cayley Comparison Preview">
+  <defs>
+    <clipPath id="ch08-p1"><rect x="28" y="76" width="554" height="314" rx="6"/></clipPath>
+    <clipPath id="ch08-p2"><rect x="598" y="76" width="334" height="150" rx="6"/></clipPath>
+    <clipPath id="ch08-p3"><rect x="598" y="240" width="334" height="150" rx="6"/></clipPath>
+    <clipPath id="ch08-p3-plot"><rect x="626" y="286" width="286" height="84"/></clipPath>
+  </defs>
+
+  <!-- Background & Header -->
+  <rect width="960" height="540" fill="#f6f4ee"/>
+  <text x="28" y="36" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#176b5e">DEMO.Ch08Screw</text>
+  <text x="152" y="36" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif" font-size="15.5" font-weight="700" fill="#1d2024">Spin(3,0,1) Exponential/Logarithm, Chasles Axis &amp; ScLERP</text>
+  <text x="28" y="57" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif" font-size="11.5" fill="#5c626b">Inaugural TransAlg EDSL demo (sin/cos/atan2/log unlocked; ZERO 4&#x00D7;4 matrices) &#x2014; drag to orbit camera</text>
+
+  <!-- ========================================================= -->
+  <!-- Panel 1 (Main Left): 3D Helical ScLERP & Chasles Axis     -->
+  <!-- ========================================================= -->
+  <rect x="28" y="76" width="554" height="314" rx="6" fill="#f2efe8" stroke="#cbc5b7" stroke-width="1.2"/>
+  <g clip-path="url(#ch08-p1)">
+    <line x1="237.58" y1="256.98" x2="471.11" y2="299.59" stroke="#dcd6c8" stroke-width="0.9"/>
+    <line x1="221.78" y1="267.07" x2="468.83" y2="315.68" stroke="#dcd6c8" stroke-width="0.9"/>
+    <line x1="203.96" y1="278.44" x2="466.17" y2="334.43" stroke="#dcd6c8" stroke-width="0.9"/>
+    <line x1="183.71" y1="291.36" x2="463.03" y2="356.56" stroke="#dcd6c8" stroke-width="0.9"/>
+    <line x1="160.49" y1="306.18" x2="459.27" y2="383.08" stroke="#dcd6c8" stroke-width="0.9"/>
+    <line x1="133.61" y1="323.33" x2="454.69" y2="415.43" stroke="#dcd6c8" stroke-width="0.9"/>
+    <line x1="102.12" y1="343.42" x2="448.97" y2="455.77" stroke="#dcd6c8" stroke-width="0.9"/>
+    <line x1="237.58" y1="256.98" x2="102.12" y2="343.42" stroke="#dcd6c8" stroke-width="0.9"/>
+    <line x1="261.47" y1="261.34" x2="133.40" y2="353.56" stroke="#dcd6c8" stroke-width="0.9"/>
+    <line x1="286.64" y1="265.93" x2="167.27" y2="364.53" stroke="#dcd6c8" stroke-width="0.9"/>
+    <line x1="313.18" y1="270.78" x2="204.07" y2="376.44" stroke="#dcd6c8" stroke-width="0.9"/>
+    <line x1="341.21" y1="275.89" x2="244.19" y2="389.44" stroke="#dcd6c8" stroke-width="0.9"/>
+    <line x1="370.86" y1="281.30" x2="288.12" y2="403.67" stroke="#dcd6c8" stroke-width="0.9"/>
+    <line x1="402.29" y1="287.03" x2="336.41" y2="419.31" stroke="#dcd6c8" stroke-width="0.9"/>
+    <line x1="435.64" y1="293.12" x2="389.75" y2="436.59" stroke="#dcd6c8" stroke-width="0.9"/>
+    <line x1="471.11" y1="299.59" x2="448.97" y2="455.77" stroke="#dcd6c8" stroke-width="0.9"/>
+    <!-- Golden Chasles invariant screw axis l_unit -->
+    <line x1="288.51" y1="310.15" x2="337.70" y2="129.40" stroke="#cf8b17" stroke-width="4.2" stroke-linecap="round"/>
+    <circle cx="293.77" cy="290.82" r="3.0" fill="#b8740e" stroke="#f6f4ee" stroke-width="1.0"/>
+    <circle cx="300.28" cy="266.90" r="3.0" fill="#b8740e" stroke="#f6f4ee" stroke-width="1.0"/>
+    <circle cx="307.61" cy="239.96" r="3.0" fill="#b8740e" stroke="#f6f4ee" stroke-width="1.0"/>
+    <circle cx="315.94" cy="209.36" r="3.0" fill="#b8740e" stroke="#f6f4ee" stroke-width="1.0"/>
+    <circle cx="325.47" cy="174.33" r="3.0" fill="#b8740e" stroke="#f6f4ee" stroke-width="1.0"/>
+    <circle cx="337.70" cy="129.40" r="5.2" fill="#de7e10"/>
+    <text x="345.70" y="133.40" font-family="Georgia, 'Times New Roman', serif" font-size="12" font-weight="700" font-style="italic" fill="#9e6108">&#x2113;<tspan font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-style="normal" dy="2">unit</tspan></text>
+    <!-- Nose-tip secondary helix & body-center primary ScLERP helix -->
+    <polyline points="242.84,277.83 243.73,279.19 244.81,280.55 246.09,281.90 247.58,283.23 249.27,284.52 251.17,285.78 253.26,286.98 255.54,288.12 258.02,289.19 260.68,290.18 263.52,291.08 266.53,291.88 269.71,292.58 273.03,293.16 276.50,293.61 280.09,293.93 283.80,294.11 287.62,294.14 291.52,294.03 295.50,293.75 299.53,293.32 303.61,292.72 307.72,291.95 311.83,291.01 315.94,289.91 320.02,288.63 324.06,287.18 328.05,285.57 331.97,283.79 335.80,281.86 339.54,279.76 343.16,277.52 346.65,275.12 350.01,272.59 353.21,269.92 356.26,267.13 359.14,264.21 361.84,261.19 364.36,258.06 366.68,254.84 368.82,251.52 370.75,248.14 372.48,244.68 374.01,241.16 375.34,237.58 376.45,233.96 377.36,230.31 378.07,226.62" fill="none" stroke="#d6942a" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.85"/>
+    <polyline points="225.18,265.74 224.83,267.66 224.71,269.64 224.84,271.67 225.22,273.74 225.85,275.85 226.75,277.98 227.92,280.11 229.36,282.25 231.08,284.36 233.07,286.46 235.34,288.51 237.88,290.50 240.69,292.43 243.77,294.27 247.12,296.02 250.71,297.66 254.55,299.17 258.62,300.55 262.90,301.77 267.39,302.83 272.07,303.72 276.91,304.41 281.91,304.92 287.03,305.22 292.26,305.30 297.57,305.17 302.94,304.80 308.35,304.22 313.78,303.39 319.19,302.34 324.57,301.05 329.89,299.54 335.12,297.79 340.26,295.82 345.26,293.64 350.12,291.24 354.82,288.64 359.33,285.84 363.65,282.86 367.75,279.70 371.62,276.37 375.26,272.90 378.64,269.28 381.78,265.53 384.64,261.67 387.24,257.70 389.57,253.63 391.62,249.49" fill="none" stroke="#128c7a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Perpendicular lever arm from Chasles axis to active body M(t) -->
+    <line x1="306.67" y1="243.43" x2="302.30" y2="304.86" stroke="#b8740e" stroke-width="2.0" stroke-dasharray="3 2"/>
+    <circle cx="306.67" cy="243.43" r="4.2" fill="#de7e10" stroke="#f6f4ee" stroke-width="1.2"/>
+    <g opacity="0.34">
+      <polygon points="251.19,287.66 214.78,294.15 217.16,281.01 223.28,275.74" fill="#c6d6de" stroke="#66788a" stroke-width="1.4" stroke-linejoin="round"/>
+      <polygon points="228.91,281.81 215.81,270.00 218.01,279.68" fill="#66788a" stroke="#66788a" stroke-width="1.1" stroke-linejoin="round"/>
+      <line x1="230.43" y1="283.60" x2="259.84" y2="289.35" stroke="#c93a32" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="230.43" y1="283.60" x2="227.27" y2="267.35" stroke="#1c8559" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="230.43" y1="283.60" x2="221.29" y2="304.41" stroke="#2c58a6" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="230.43" cy="283.60" r="2.8" fill="#66788a"/>
+    </g>
+    <g opacity="0.34">
+      <polygon points="278.51,295.32 245.96,316.50 240.60,302.37 241.88,294.56" fill="#c6d6de" stroke="#66788a" stroke-width="1.4" stroke-linejoin="round"/>
+      <polygon points="254.22,298.41 240.92,291.90 241.83,300.70" fill="#66788a" stroke="#66788a" stroke-width="1.1" stroke-linejoin="round"/>
+      <line x1="255.66" y1="299.57" x2="287.77" y2="293.59" stroke="#c93a32" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="255.66" y1="299.57" x2="254.87" y2="284.71" stroke="#1c8559" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="255.66" y1="299.57" x2="260.72" y2="323.90" stroke="#2c58a6" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="255.66" cy="299.57" r="2.8" fill="#66788a"/>
+    </g>
+    <g opacity="0.34">
+      <polygon points="353.33,273.56 358.54,310.50 344.01,305.38 333.73,300.07" fill="#c6d6de" stroke="#66788a" stroke-width="1.4" stroke-linejoin="round"/>
+      <polygon points="348.41,292.20 351.19,294.51 345.31,302.84" fill="#66788a" stroke="#66788a" stroke-width="1.1" stroke-linejoin="round"/>
+      <line x1="347.81" y1="292.42" x2="355.49" y2="266.18" stroke="#c93a32" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="347.81" y1="292.42" x2="357.69" y2="278.02" stroke="#1c8559" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="347.81" y1="292.42" x2="374.26" y2="303.54" stroke="#2c58a6" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="347.81" cy="292.42" r="2.8" fill="#66788a"/>
+    </g>
+    <g opacity="0.34">
+      <polygon points="372.23,252.57 390.95,286.03 378.74,285.38 367.32,283.21" fill="#c6d6de" stroke="#66788a" stroke-width="1.4" stroke-linejoin="round"/>
+      <polygon points="377.56,271.74 387.65,273.56 379.76,282.68" fill="#66788a" stroke="#66788a" stroke-width="1.1" stroke-linejoin="round"/>
+      <line x1="376.09" y1="272.04" x2="370.71" y2="244.93" stroke="#c93a32" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="376.09" y1="272.04" x2="388.97" y2="256.37" stroke="#1c8559" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="376.09" y1="272.04" x2="400.93" y2="275.24" stroke="#2c58a6" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="376.09" cy="272.04" r="2.8" fill="#66788a"/>
+    </g>
+    <g opacity="0.86">
+      <polygon points="241.39,276.83 205.65,270.25 215.16,258.88 225.03,256.66" fill="#b6cbe8" stroke="#2b559e" stroke-width="1.4" stroke-linejoin="round"/>
+      <polygon points="223.90,263.14 213.31,245.40 215.68,257.53" fill="#2b559e" stroke="#2b559e" stroke-width="1.1" stroke-linejoin="round"/>
+      <line x1="225.18" y1="265.74" x2="248.33" y2="281.59" stroke="#c93a32" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="225.18" y1="265.74" x2="221.55" y2="245.27" stroke="#1c8559" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="225.18" y1="265.74" x2="203.45" y2="281.34" stroke="#2c58a6" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="225.18" cy="265.74" r="2.8" fill="#2b559e"/>
+    </g>
+    <g opacity="0.86">
+      <polygon points="379.12,228.39 410.15,261.14 400.17,263.91 387.59,264.52" fill="#ecc0b4" stroke="#b84430" stroke-width="1.4" stroke-linejoin="round"/>
+      <polygon points="394.00,248.84 411.53,248.80 401.06,260.67" fill="#b84430" stroke="#b84430" stroke-width="1.1" stroke-linejoin="round"/>
+      <line x1="391.62" y1="249.49" x2="374.20" y2="220.09" stroke="#c93a32" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="391.62" y1="249.49" x2="408.48" y2="229.13" stroke="#1c8559" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="391.62" y1="249.49" x2="415.17" y2="246.49" stroke="#2c58a6" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="391.62" cy="249.49" r="2.8" fill="#b84430"/>
+    </g>
+    <g opacity="0.98">
+      <polygon points="324.40,286.69 304.14,332.01 287.04,317.40 279.61,306.68" fill="#88cfc2" stroke="#0f6956" stroke-width="1.4" stroke-linejoin="round"/>
+      <polygon points="301.51,304.22 292.03,303.63 288.95,314.51" fill="#0f6956" stroke="#0f6956" stroke-width="1.1" stroke-linejoin="round"/>
+      <line x1="302.30" y1="304.86" x2="333.02" y2="279.61" stroke="#c93a32" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="302.30" y1="304.86" x2="308.48" y2="285.99" stroke="#1c8559" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="302.30" y1="304.86" x2="329.56" y2="332.21" stroke="#2c58a6" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="302.30" cy="304.86" r="2.8" fill="#0f6956"/>
+    </g>
+    <text x="42" y="97" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700" fill="#176b5e">3D ScLERP Helix &amp; Chasles Invariant Screw Axis</text>
+    <text x="201.18" y="287.74" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#234685">M&#x2080;</text>
+    <text x="403.62" y="241.49" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#a83725">M&#x2081;</text>
+    <text x="320.30" y="326.86" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#0f6956">M(t)</text>
+    <text x="42" y="377" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#2c333d">&#x03B8; = 155.00&#x00B0;   |   d = 1.08   |   pitch h = -0.40   |   M(t)M&#x0303;(t) = 1</text>
+  </g>
+
+  <!-- ========================================================= -->
+  <!-- Panel 2 (Top-Right): Double-Cover Shortest-Path Guard     -->
+  <!-- ========================================================= -->
+  <rect x="598" y="76" width="334" height="150" rx="6" fill="#f4f9f7" stroke="#cbc5b7" stroke-width="1.2"/>
+  <g clip-path="url(#ch08-p2)">
+    <circle cx="682.00" cy="156.00" r="47.00" fill="none" stroke="#d2ddd9" stroke-width="1.2"/>
+    <!-- Unaligned long-way arc (240 deg, s_rel = -0.5 < 0) -->
+    <polyline points="729.00,156.00 728.68,161.46 727.73,166.84 726.17,172.07 724.00,177.09 721.27,181.83 718.00,186.21 714.25,190.19 710.07,193.70 705.50,196.70 700.62,199.16 695.48,201.03 690.16,202.29 684.73,202.92 679.27,202.92 673.84,202.29 668.52,201.03 663.38,199.16 658.50,196.70 653.93,193.70 649.75,190.19 646.00,186.21 642.73,181.83 640.00,177.09 637.83,172.07 636.27,166.84 635.32,161.46 635.00,156.00 635.32,150.54 636.27,145.16 637.83,139.93 640.00,134.91 642.73,130.17 646.00,125.79 649.75,121.81 653.93,118.30 658.50,115.30" fill="none" stroke="#c94034" stroke-width="2.6" stroke-dasharray="5 3"/>
+    <!-- Aligned shortest-path arc (120 deg, align flips -M_1 -> +M_1) -->
+    <polyline points="729.00,156.00 728.92,153.27 728.68,150.54 728.29,147.84 727.73,145.16 727.03,142.52 726.17,139.93 725.16,137.38 724.00,134.91 722.70,132.50 721.27,130.17 719.70,127.93 718.00,125.79 716.19,123.75 714.25,121.81 712.21,120.00 710.07,118.30 707.83,116.73 705.50,115.30 703.09,114.00 700.62,112.84 698.07,111.83 695.48,110.97 692.84,110.27 690.16,109.71 687.46,109.32 684.73,109.08 682.00,109.00 679.27,109.08 676.54,109.32 673.84,109.71 671.16,110.27 668.52,110.97 665.93,111.83 663.38,112.84 660.91,114.00 658.50,115.30" fill="none" stroke="#0f8270" stroke-width="3.6" stroke-linecap="round"/>
+    <circle cx="682.00" cy="156.00" r="2.8" fill="#5c626b"/>
+    <circle cx="729.00" cy="156.00" r="4.6" fill="#27498c"/>
+    <circle cx="658.50" cy="115.30" r="4.6" fill="#c94034"/>
+    <text x="610" y="95" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#176b5e">Double-Cover Guard align (@LIE.MotorLogDef)</text>
+    <text x="752" y="124" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="700" fill="#0f6956">align ON: 120&#x00B0; short</text>
+    <text x="752" y="142" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="700" fill="#b83428">align OFF: 240&#x00B0; long</text>
+    <text x="752" y="166" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#2c333d">s_rel = (M&#x2080;&#x0303;(&#x2212;M&#x2081;))&#x2080; &lt; 0</text>
+    <text x="752" y="184" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#5c626b">&#x03B8; = &#x03C0; (s = 0, r = 1):</text>
+    <text x="752" y="200" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#176b5e">singularity-free log!</text>
+  </g>
+
+  <!-- ========================================================= -->
+  <!-- Panel 3 (Bottom-Right): exp vs. Rational Cayley Error     -->
+  <!-- ========================================================= -->
+  <rect x="598" y="240" width="334" height="150" rx="6" fill="#faf7f2" stroke="#cbc5b7" stroke-width="1.2"/>
+  <g clip-path="url(#ch08-p3)">
+    <text x="610" y="259" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#8c3123">exp(&#x2212;&#x00BD;&#x0394;B) vs. Cayley U(&#x0394;B) (@LIE.CayleyApprox)</text>
+    <!-- Log10 gridlines (10^-5 .. 10^1 -> 6 decades; highlight 10^0 reference) -->
+    <line x1="626" y1="286" x2="912" y2="286" stroke="#e4dfd5" stroke-width="0.85"/>
+    <line x1="626" y1="300" x2="912" y2="300" stroke="#cbc4b6" stroke-width="1.0"/>
+    <line x1="626" y1="314" x2="912" y2="314" stroke="#e4dfd5" stroke-width="0.85"/>
+    <line x1="626" y1="328" x2="912" y2="328" stroke="#e4dfd5" stroke-width="0.85"/>
+    <line x1="626" y1="342" x2="912" y2="342" stroke="#e4dfd5" stroke-width="0.85"/>
+    <line x1="626" y1="356" x2="912" y2="356" stroke="#e4dfd5" stroke-width="0.85"/>
+    <line x1="626" y1="370" x2="912" y2="370" stroke="#a8a296" stroke-width="1.1"/>
+    <line x1="626" y1="286" x2="626" y2="370" stroke="#a8a296" stroke-width="1.1"/>
+    <!-- Curves computed directly by Haskell: bound (5/48), leading (1/96), actual -->
+    <g clip-path="url(#ch08-p3-plot)">
+      <polyline points="641.89,341.46 649.83,334.06 657.78,328.81 665.72,324.74 673.67,321.42 681.61,318.60 689.56,316.17 697.50,314.02 705.44,312.10 713.39,310.36 721.33,308.77 729.28,307.31 737.22,305.96 745.17,304.70 753.11,303.53 761.06,302.42 769.00,301.38 776.94,300.39 784.89,299.46 792.83,298.57 800.78,297.72 808.72,296.91 816.67,296.13 824.61,295.38 832.56,294.67 840.50,293.98 848.44,293.32 856.39,292.68 864.33,292.06 872.28,291.46 880.22,290.88 888.17,290.32 896.11,289.78 904.06,289.25 912.00,288.73" fill="none" stroke="#566373" stroke-width="1.4" stroke-dasharray="4 3"/>
+      <polyline points="641.89,356.14 649.83,348.75 657.78,343.50 665.72,339.43 673.67,336.10 681.61,333.29 689.56,330.86 697.50,328.71 705.44,326.79 713.39,325.05 721.33,323.46 729.28,322.00 737.22,320.65 745.17,319.39 753.11,318.21 761.06,317.11 769.00,316.06 776.94,315.08 784.89,314.14 792.83,313.25 800.78,312.40 808.72,311.59 816.67,310.82 824.61,310.07 832.56,309.36 840.50,308.67 848.44,308.00 856.39,307.36 864.33,306.75 872.28,306.15 880.22,305.57 888.17,305.01 896.11,304.46 904.06,303.93 912.00,303.42" fill="none" stroke="#0f8270" stroke-width="2.0"/>
+      <polyline points="641.89,355.60 649.83,347.98 657.78,342.54 665.72,338.29 673.67,334.82 681.61,331.89 689.56,329.35 697.50,327.13 705.44,325.15 713.39,323.37 721.33,321.76 729.28,320.30 737.22,318.97 745.17,317.74 753.11,316.62 761.06,315.58 769.00,314.62 776.94,313.74 784.89,312.91 792.83,312.15 800.78,311.45 808.72,310.80 816.67,310.20 824.61,309.64 832.56,309.13 840.50,308.66 848.44,308.23 856.39,307.77 864.33,307.20 872.28,306.66 880.22,306.15 888.17,305.68 896.11,305.23 904.06,304.81 912.00,304.42" fill="none" stroke="#d13c28" stroke-width="2.4"/>
+    </g>
+    <text x="605" y="290" font-family="ui-monospace, Menlo, monospace" font-size="8" fill="#5c626b">10&#x00B9;</text>
+    <text x="605" y="304" font-family="ui-monospace, Menlo, monospace" font-size="8" fill="#5c626b">10&#x2070;</text>
+    <text x="603" y="373" font-family="ui-monospace, Menlo, monospace" font-size="8" fill="#5c626b">10&#x207B;&#x2075;</text>
+    <text x="630" y="277" font-family="ui-monospace, Menlo, monospace" font-size="8.5" fill="#566373">-- (5/48)||&#x0394;B||&#x2081;&#x00B3;</text>
+    <text x="742" y="277" font-family="ui-monospace, Menlo, monospace" font-size="8.5" fill="#0f6956">&#x2500; (1/96)||&#x0394;B&#x00B3;||&#x2081;</text>
+    <text x="630" y="383" font-family="ui-monospace, Menlo, monospace" font-size="8.5" fill="#b83428">&#x2500; Actual ||U(&#x0394;B)&#x2212;exp(&#x2212;&#x00BD;&#x0394;B)||&#x2081; (s: 0 &#x2192; 1, &#x03B8;=&#x03C0;)</text>
+  </g>
+
+  <!-- Bottom Technical Summary Bar (3 balanced columns) -->
+  <rect x="28" y="404" width="904" height="112" rx="6" fill="#ffffff" stroke="#d5cfc2" stroke-width="1.2"/>
+  <text x="44" y="428" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700" fill="#242930">1. Closed-Form Exp/Log (@LIE.MotorExp/Log)</text>
+  <text x="44" y="448" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#4b525c">B = B&#x2081; + B&#x2082;,  exp(A) = (cos&#x03C6;+sinc&#x00B7;A&#x2081;)(1+A&#x2082;)</text>
+  <text x="44" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" fill="#5d646e">Global surjectivity resolves &#x03B8;=&#x03C0; (@RAT.WallSpin)</text>
+  <text x="44" y="498" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#176b5e">Interactive: Orbit, &#x03B8;, Axis Tilt, Pitch d</text>
+
+  <line x1="330" y1="416" x2="330" y2="504" stroke="#e5e0d4" stroke-width="1"/>
+  <text x="346" y="428" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700" fill="#242930">2. ScLERP &amp; Velocity Recovery (@LIE.ScLERP)</text>
+  <text x="346" y="448" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#4b525c">M(t) = M&#x2080; exp(t log(align(M&#x2080;&#x0303;M&#x2081;)))</text>
+  <text x="346" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" fill="#5d646e">Guard align ON/OFF + B_rec = &#x2212;(2/&#x0394;t)log(align)</text>
+  <text x="346" y="498" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#176b5e">Presets: Screw / &#x03B8;=&#x03C0; / Long-Way / Pure Trans</text>
+
+  <line x1="632" y1="416" x2="632" y2="504" stroke="#e5e0d4" stroke-width="1"/>
+  <text x="648" y="428" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700" fill="#242930">3. TransAlg EDSL Tier (@ADD.EDSLSplit)</text>
+  <text x="648" y="448" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#4b525c">RealAlg + exp/log/sin/cos/atan2 (ZERO mat4x4)</text>
+  <text x="648" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" fill="#5d646e">Live exp vs. Cayley U(&#x0394;B) O(&#x0394;B&#x00B3;) comparison</text>
+  <text x="648" y="498" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#7d7970">Generated by Haskell TransAlg EDSL</text>
+</svg>

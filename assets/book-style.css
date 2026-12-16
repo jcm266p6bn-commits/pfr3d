@@ -545,6 +545,59 @@ body.drawer-open .book-main {
   cursor: pointer;
 }
 
+.demo-ctrl-check.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.demo-ctrl-check.is-disabled input {
+  cursor: not-allowed;
+}
+
+.demo-telemetry,
+.demo-legend {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.28rem 0.9rem;
+  padding-top: 0.42rem;
+  margin-top: 0.06rem;
+  border-top: 1px solid var(--hairline);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.demo-telemetry-item {
+  white-space: nowrap;
+}
+
+.demo-telemetry-item strong {
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.demo-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  white-space: nowrap;
+}
+
+.demo-swatch {
+  display: inline-block;
+  width: 1.05rem;
+  height: 0;
+  border-top: 2.2px solid currentColor;
+  border-radius: 1px;
+}
+
+.demo-swatch.is-dashed {
+  border-top-style: dashed;
+}
+
 .demo-fallback-guide {
   padding: 0.52rem 0.9rem;
   border-top: 1px solid var(--hairline);

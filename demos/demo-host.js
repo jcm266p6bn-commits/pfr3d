@@ -1314,6 +1314,7 @@
         }
         try { uniformBuf.destroy(); } catch (_) {}
         try { sceneBuf.destroy(); } catch (_) {}
+        try { readbackBuf.destroy(); } catch (_) {}
       }
     };
   });
@@ -1805,6 +1806,613 @@
         }
         try { uniformBuf.destroy(); } catch (_) {}
         try { sceneBuf.destroy(); } catch (_) {}
+        try { readbackBuf.destroy(); } catch (_) {}
+      }
+    };
+  });
+
+  /* ========================================================================
+     DEMO.Ch08Screw — Spin(3,0,1) Exp/Log, Chasles Screw Axis, ScLERP & Cayley
+     (Inaugural TransAlg EDSL demo: sin/cos/atan2/log unlocked; ZERO mat4x4)
+     ======================================================================== */
+  registerDemo("DEMO.Ch08Screw", async function createCh08ScrewDemo(ctx) {
+    const {
+      canvas,
+      hud,
+      actions,
+      device,
+      wgsl,
+      langPack,
+      resizeCanvasCapped: capSize,
+      createCoarseLoop: makeLoop,
+      stopToPreview
+    } = ctx;
+
+    const ja = isJapaneseLang(langPack);
+    const context = canvas.getContext("webgpu");
+    if (!context) throw new Error("Failed to acquire WebGPU canvas context.");
+    const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
+    context.configure({
+      device,
+      format: canvasFormat,
+      alphaMode: "opaque"
+    });
+
+    const shaderModule = device.createShaderModule({
+      label: "DEMO.Ch08Screw (TransAlg EDSL WGSL)",
+      code: wgsl
+    });
+
+    const compInfo = await shaderModule.getCompilationInfo();
+    const errors = compInfo.messages.filter((m) => m.type === "error");
+    if (errors.length > 0) {
+      throw new Error("WGSL compilation error: " + errors.map((e) => `L${e.lineNum}: ${e.message}`).join("; "));
+    }
+
+    const computePipeline = device.createComputePipeline({
+      label: "ch08_update_screw",
+      layout: "auto",
+      compute: { module: shaderModule, entryPoint: "cs_update_screw" }
+    });
+
+    const renderPipeline = device.createRenderPipeline({
+      label: "ch08_screw_render",
+      layout: "auto",
+      vertex: { module: shaderModule, entryPoint: "vs_fullscreen" },
+      fragment: {
+        module: shaderModule,
+        entryPoint: "fs_ch08_screw",
+        targets: [{ format: canvasFormat }]
+      },
+      primitive: { topology: "triangle-list" }
+    });
+
+    // Buffers: FrameUniforms (20 floats = 80B) & SceneState (156 * 16B = 2496B)
+    const uniformData = new Float32Array(20);
+    const uniformBuf = device.createBuffer({
+      label: "ch08_FrameUniforms",
+      size: uniformData.byteLength,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+    });
+    const sceneBuf = device.createBuffer({
+      label: "ch08_SceneState",
+      size: 156 * 16,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC
+    });
+    // 48B staging buffer for async GPU readback of axisOrigin + axisDir + metrics (offset 320..368)
+    const readbackBuf = device.createBuffer({
+      label: "ch08_MetricsReadback",
+      size: 48,
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
+    });
+
+    const computeBG = device.createBindGroup({
+      layout: computePipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: uniformBuf } },
+        { binding: 1, resource: { buffer: sceneBuf } }
+      ]
+    });
+    const renderBG0 = device.createBindGroup({
+      layout: renderPipeline.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: { buffer: uniformBuf } }]
+    });
+    const renderBG1 = device.createBindGroup({
+      layout: renderPipeline.getBindGroupLayout(1),
+      entries: [{ binding: 0, resource: { buffer: sceneBuf } }]
+    });
+
+    const DEG2RAD = Math.PI / 180.0;
+    const DEFAULT_STATE = {
+      mode: 0,            // 0: ScLERP Screw, 1: exp vs. Cayley Compare
+      tParam: 0.56,
+      rotDeg: 155,
+      tiltX: 0.26,
+      tiltY: -0.34,
+      axialTrans: 1.05,
+      startRad: 1.02,
+      flipM1: false,      // true => -M_1 double-cover sign flip
+      cayleySubsteps: 1,  // 1, 2, or 4
+      camYaw: 0.42,
+      camPitch: -0.34,
+      camDist: 5.20,
+      focal: 2.05,
+      useAlign: true,
+      showGhosts: true,
+      showAxis: true,
+      showNoseTrail: true,
+      autoAnim: true,
+      animPhase: 1.70,
+      timeSec: 0
+    };
+    const state = Object.assign({}, DEFAULT_STATE);
+
+    let destroyed = false;
+    let loop = null;
+    let readbackInFlight = false;
+    let readbackDirty = true;
+    let lastReadbackMs = 0;
+
+    let telemetryEl = null;
+    let lastTelemetryHtml = "";
+    function updateTelemetry(arr) {
+      if (!telemetryEl || destroyed) return;
+      const thetaRad    = arr[3];
+      const axialDist   = arr[7];
+      const sRelRaw     = arr[8];
+      const pitch       = arr[9];
+      const velRecErr   = arr[10];
+      const isPureTrans = arr[11] > 0.5;
+      const thetaDeg    = (thetaRad * 180.0 / Math.PI).toFixed(1) + "°";
+      const dStr        = (axialDist >= 0 ? "+" : "") + axialDist.toFixed(2);
+      const pitchStr    = isPureTrans
+        ? (ja ? "∞ (純並進)" : "∞ (pure trans)")
+        : ((pitch >= 0 ? "+" : "") + pitch.toFixed(2));
+      const sRelStr     = (sRelRaw >= 0 ? "+" : "") + sRelRaw.toFixed(2);
+      const velStr      = velRecErr < 1e-3 ? velRecErr.toExponential(1) : velRecErr.toFixed(4);
+      const case3Suffix = (!state.useAlign && sRelRaw < -0.9999 && thetaRad > 6.2)
+        ? (ja ? " [Case 3: 2π全射]" : " [Case 3: 2π surj]")
+        : "";
+      const html =
+        `<span class="demo-telemetry-item">θ = <strong>${thetaDeg}</strong>${case3Suffix}</span> ` +
+        `<span class="demo-telemetry-item">d = <strong>${dStr}</strong></span> ` +
+        `<span class="demo-telemetry-item">pitch h = <strong>${pitchStr}</strong></span> ` +
+        `<span class="demo-telemetry-item">s<sub>rel</sub> = <strong>${sRelStr}</strong></span> ` +
+        `<span class="demo-telemetry-item">${ja ? "速度復元誤差" : "VelRec err"} = <strong>${velStr}</strong></span>`;
+      if (html !== lastTelemetryHtml) {
+        lastTelemetryHtml = html;
+        telemetryEl.innerHTML = html;
+      }
+    }
+
+    function renderFrame() {
+      if (destroyed) return;
+      const { width, height } = capSize(canvas);
+      // viewport: (width, height, mode, tParam)
+      uniformData[0]  = width;
+      uniformData[1]  = height;
+      uniformData[2]  = state.mode;
+      uniformData[3]  = state.tParam;
+      // poseParams: (rotAngleRad, axisTiltX, axisTiltY, axialTrans)
+      uniformData[4]  = state.rotDeg * DEG2RAD;
+      uniformData[5]  = state.tiltX;
+      uniformData[6]  = state.tiltY;
+      uniformData[7]  = state.axialTrans;
+      // extraPose: (startRadius, flipSignM1, cayleySubsteps, timeSec)
+      uniformData[8]  = state.startRad;
+      uniformData[9]  = state.flipM1 ? -1.0 : 1.0;
+      uniformData[10] = state.cayleySubsteps;
+      uniformData[11] = state.timeSec;
+      // camOrbit: (camYaw, camPitch, camDist, focal)
+      uniformData[12] = state.camYaw;
+      uniformData[13] = state.camPitch;
+      uniformData[14] = state.camDist;
+      uniformData[15] = state.focal;
+      // flags: (useAlign, showGhosts, showAxis, showNoseTrail)
+      uniformData[16] = state.useAlign ? 1.0 : 0.0;
+      uniformData[17] = state.showGhosts ? 1.0 : 0.0;
+      uniformData[18] = state.showAxis ? 1.0 : 0.0;
+      uniformData[19] = state.showNoseTrail ? 1.0 : 0.0;
+
+      device.queue.writeBuffer(uniformBuf, 0, uniformData);
+
+      const encoder = device.createCommandEncoder();
+      const cpass = encoder.beginComputePass();
+      cpass.setPipeline(computePipeline);
+      cpass.setBindGroup(0, computeBG);
+      cpass.dispatchWorkgroups(1);
+      cpass.end();
+
+      const nowMs = (typeof performance !== "undefined" ? performance.now() : Date.now());
+      const wantReadback = !readbackInFlight && (readbackDirty || (nowMs - lastReadbackMs >= 600));
+      if (wantReadback) {
+        readbackInFlight = true;
+        readbackDirty = false;
+        lastReadbackMs = nowMs;
+        encoder.copyBufferToBuffer(sceneBuf, 320, readbackBuf, 0, 48);
+      }
+
+      const view = context.getCurrentTexture().createView();
+      const rpass = encoder.beginRenderPass({
+        colorAttachments: [{
+          view,
+          loadOp: "clear",
+          storeOp: "store",
+          clearValue: { r: 0.955, g: 0.949, b: 0.933, a: 1.0 }
+        }]
+      });
+      rpass.setPipeline(renderPipeline);
+      rpass.setBindGroup(0, renderBG0);
+      rpass.setBindGroup(1, renderBG1);
+      rpass.draw(3);
+      rpass.end();
+
+      device.queue.submit([encoder.finish()]);
+
+      if (wantReadback) {
+        readbackBuf.mapAsync(GPUMapMode.READ).then(() => {
+          if (destroyed) {
+            try { readbackBuf.unmap(); } catch (_) {}
+            readbackInFlight = false;
+            return;
+          }
+          const copy = new Float32Array(readbackBuf.getMappedRange().slice(0));
+          readbackBuf.unmap();
+          readbackInFlight = false;
+          updateTelemetry(copy);
+          if (readbackDirty && !state.autoAnim) {
+            renderFrame();
+          }
+        }).catch(() => {
+          readbackInFlight = false;
+        });
+      }
+    }
+
+    // Header actions
+    actions.innerHTML = "";
+    const pauseBtn = document.createElement("button");
+    pauseBtn.type = "button";
+    pauseBtn.className = "pbtn";
+    pauseBtn.textContent = langPack.demoPause;
+
+    const resetBtn = document.createElement("button");
+    resetBtn.type = "button";
+    resetBtn.className = "pbtn";
+    resetBtn.textContent = langPack.demoReset;
+
+    const stopBtn = document.createElement("button");
+    stopBtn.type = "button";
+    stopBtn.className = "pbtn";
+    stopBtn.textContent = langPack.demoStop;
+
+    actions.appendChild(pauseBtn);
+    actions.appendChild(resetBtn);
+    actions.appendChild(stopBtn);
+
+    function pauseAuto() {
+      if (state.autoAnim) {
+        state.autoAnim = false;
+        pauseBtn.textContent = langPack.demoResume;
+        if (loop) loop.pause();
+      }
+    }
+
+    // Interactive HUD
+    hud.innerHTML = "";
+    hud.classList.remove("step-hidden");
+    canvas.style.cursor = "grab";
+
+    function addSlider(labelText, min, max, step, initVal, fmtFn, onChange) {
+      const wrap = document.createElement("label");
+      wrap.className = "demo-ctrl";
+      const lbl = document.createElement("span");
+      lbl.className = "demo-ctrl-label";
+      lbl.textContent = labelText;
+      const input = document.createElement("input");
+      input.type = "range";
+      input.className = "demo-range";
+      input.min = String(min);
+      input.max = String(max);
+      input.step = String(step);
+      input.value = String(initVal);
+      const val = document.createElement("span");
+      val.className = "demo-ctrl-val";
+      val.textContent = fmtFn(initVal);
+      input.addEventListener("input", () => {
+        const v = parseFloat(input.value);
+        val.textContent = fmtFn(v);
+        onChange(v);
+        readbackDirty = true;
+        renderFrame();
+      });
+      wrap.appendChild(lbl);
+      wrap.appendChild(input);
+      wrap.appendChild(val);
+      hud.appendChild(wrap);
+      return {
+        set(v) {
+          input.value = String(v);
+          val.textContent = fmtFn(v);
+        }
+      };
+    }
+
+    // Mode switcher: ScLERP Screw vs. exp/Cayley Comparison
+    const modeGroup = document.createElement("div");
+    modeGroup.className = "demo-mode-group";
+    const modeLabels = ja
+      ? ["ScLERP ねじ補間", "exp vs. Cayley 誤差"]
+      : ["ScLERP Screw", "exp vs. Cayley"];
+    const modeBtns = modeLabels.map((txt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (idx === state.mode ? " active" : "");
+      btn.textContent = txt;
+      btn.addEventListener("click", () => {
+        state.mode = idx;
+        readbackDirty = true;
+        syncModeUI();
+        renderFrame();
+      });
+      modeGroup.appendChild(btn);
+      return btn;
+    });
+    hud.appendChild(modeGroup);
+
+    // Cayley substep count toggle (shown in Mode 1)
+    const substepGroup = document.createElement("div");
+    substepGroup.className = "demo-mode-group";
+    substepGroup.style.display = state.mode === 1 ? "" : "none";
+    const subChoices = [1, 2, 4];
+    const subBtns = subChoices.map((nVal) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (nVal === state.cayleySubsteps ? " active" : "");
+      btn.textContent = "N=" + nVal;
+      btn.addEventListener("click", () => {
+        state.cayleySubsteps = nVal;
+        readbackDirty = true;
+        subBtns.forEach((b, i) => b.classList.toggle("active", subChoices[i] === nVal));
+        renderFrame();
+      });
+      substepGroup.appendChild(btn);
+      return btn;
+    });
+    hud.appendChild(substepGroup);
+
+    // Sliders
+    const tSlider = addSlider(
+      ja ? "補間 t" : "Param t",
+      0.00, 1.00, 0.01, state.tParam,
+      (v) => Number(v).toFixed(2),
+      (v) => {
+        state.tParam = v;
+        state.animPhase = Math.acos(Math.max(-1, Math.min(1, 1 - 2 * v)));
+        pauseAuto();
+      }
+    );
+    const angleSlider = addSlider(
+      ja ? "回転角 θ" : "Angle θ",
+      0, 340, 1, state.rotDeg,
+      (v) => Math.round(v) + "°",
+      (v) => { state.rotDeg = v; }
+    );
+    const tiltSlider = addSlider(
+      ja ? "軸傾き" : "Axis Tilt",
+      -1.25, 1.25, 0.02, state.tiltY,
+      (v) => Number(v).toFixed(2),
+      (v) => { state.tiltY = v; }
+    );
+    const distSlider = addSlider(
+      ja ? "軸並進 d" : "Axial d",
+      -1.50, 1.65, 0.05, state.axialTrans,
+      (v) => Number(v).toFixed(2),
+      (v) => { state.axialTrans = v; }
+    );
+
+    // Checkboxes: Double-Cover Guard align, -M_1 Sign Flip, Chasles Axis, Ghosts
+    function addCheck(labelText, initChecked, onChange) {
+      const wrap = document.createElement("label");
+      wrap.className = "demo-ctrl demo-ctrl-check";
+      const chk = document.createElement("input");
+      chk.type = "checkbox";
+      chk.checked = initChecked;
+      chk.addEventListener("change", () => {
+        onChange(chk.checked);
+        readbackDirty = true;
+        renderFrame();
+      });
+      const lbl = document.createElement("span");
+      lbl.textContent = labelText;
+      wrap.appendChild(chk);
+      wrap.appendChild(lbl);
+      hud.appendChild(wrap);
+      return { input: chk, wrap };
+    }
+
+    const alignCtrl  = addCheck(ja ? "二重被覆 align" : "Guard align", state.useAlign, (v) => { state.useAlign = v; });
+    const flipCtrl   = addCheck(ja ? "−M₁ 符号反転" : "Flip −M₁", state.flipM1, (v) => { state.flipM1 = v; });
+    const axisCtrl   = addCheck(ja ? "Chasles 軸" : "Chasles Axis", state.showAxis, (v) => { state.showAxis = v; });
+    const ghostsCtrl = addCheck(ja ? "ゴースト軌道" : "Ghosts", state.showGhosts, (v) => { state.showGhosts = v; });
+
+    // Pedagogical Presets (Helical Screw, theta=pi Antipodal, Long-Way -M1, Pure Translation)
+    const presetGroup = document.createElement("div");
+    presetGroup.className = "demo-mode-group";
+
+    function addPreset(labelText, applyFn) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn";
+      btn.textContent = labelText;
+      btn.addEventListener("click", () => {
+        applyFn();
+        readbackDirty = true;
+        syncControls();
+        renderFrame();
+      });
+      presetGroup.appendChild(btn);
+    }
+
+    addPreset(ja ? "一般ねじ" : "Helical Screw", () => {
+      state.rotDeg = 155;
+      state.tiltX = 0.26;
+      state.tiltY = -0.34;
+      state.axialTrans = 1.05;
+      state.flipM1 = false;
+      state.useAlign = true;
+      state.cayleySubsteps = 1;
+    });
+
+    addPreset(ja ? "θ = π 対蹠" : "θ = π Antipodal", () => {
+      state.rotDeg = 180;
+      state.tiltX = 0.16;
+      state.tiltY = -0.22;
+      state.axialTrans = 0.85;
+      state.flipM1 = false;
+      state.useAlign = true;
+      state.cayleySubsteps = 1;
+    });
+
+    addPreset(ja ? "長回り (−M₁)" : "Long-Way (−M₁)", () => {
+      state.mode = 0;
+      state.rotDeg = 120;
+      state.tiltX = 0.22;
+      state.tiltY = -0.26;
+      state.axialTrans = 0.85;
+      state.flipM1 = true;
+      state.useAlign = false;
+    });
+
+    addPreset(ja ? "純並進 (φ=0)" : "Pure Trans (φ=0)", () => {
+      state.rotDeg = 0;
+      state.tiltX = 0.0;
+      state.tiltY = -1.25;
+      state.axialTrans = 1.65;
+      state.flipM1 = false;
+      state.useAlign = true;
+    });
+
+    hud.appendChild(presetGroup);
+
+    // Mode 1 inset log10 error-plot legend bar (10^-5 .. 10^1)
+    const legendBar = document.createElement("div");
+    legendBar.className = "demo-legend";
+    legendBar.innerHTML =
+      `<span class="demo-legend-item">${ja ? "対数誤差 (10⁻⁵–10¹):" : "Log₁₀ Error (10⁻⁵–10¹):"}</span> ` +
+      `<span class="demo-legend-item"><span class="demo-swatch" style="color:#d64733"></span>${ja ? "実測" : "Actual"} ‖U(ΔB)−exp(−½ΔB)‖₁</span> ` +
+      `<span class="demo-legend-item"><span class="demo-swatch" style="color:#148f7a"></span>(1/96)‖ΔB³‖₁/N²</span> ` +
+      `<span class="demo-legend-item"><span class="demo-swatch is-dashed" style="color:#5c6b80"></span>(5/48)‖ΔB‖₁³/N²</span>`;
+    hud.appendChild(legendBar);
+
+    // Live GPU readback telemetry bar (Chasles theta/d/pitch, s_rel, @LIE.VelRecovery err)
+    telemetryEl = document.createElement("div");
+    telemetryEl.className = "demo-telemetry";
+    telemetryEl.textContent = ja ? "GPU 計測読込中…" : "Reading GPU metrics…";
+    hud.appendChild(telemetryEl);
+
+    function syncModeUI() {
+      const isCmp = state.mode === 1;
+      modeBtns.forEach((b, i) => b.classList.toggle("active", i === state.mode));
+      substepGroup.style.display = isCmp ? "" : "none";
+      legendBar.style.display = isCmp ? "" : "none";
+      ghostsCtrl.input.disabled = isCmp;
+      ghostsCtrl.wrap.classList.toggle("is-disabled", isCmp);
+    }
+
+    function syncControls() {
+      tSlider.set(state.tParam);
+      angleSlider.set(state.rotDeg);
+      tiltSlider.set(state.tiltY);
+      distSlider.set(state.axialTrans);
+      alignCtrl.input.checked  = state.useAlign;
+      flipCtrl.input.checked   = state.flipM1;
+      axisCtrl.input.checked   = state.showAxis;
+      ghostsCtrl.input.checked = state.showGhosts;
+      subBtns.forEach((b, i) => b.classList.toggle("active", subChoices[i] === state.cayleySubsteps));
+      syncModeUI();
+    }
+    syncModeUI();
+
+    // Smooth pointer-drag 3D camera orbit (driven by PGA Motor mCam on GPU)
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    function onPointerDown(ev) {
+      ev.preventDefault();
+      dragging = true;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      canvas.style.cursor = "grabbing";
+      if (canvas.setPointerCapture) {
+        try { canvas.setPointerCapture(ev.pointerId); } catch (_) {}
+      }
+    }
+    function onPointerMove(ev) {
+      if (!dragging) return;
+      const dx = ev.clientX - lastX;
+      const dy = ev.clientY - lastY;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      state.camYaw -= dx * 0.008;
+      state.camPitch = Math.max(-1.22, Math.min(0.28, state.camPitch - dy * 0.007));
+      renderFrame();
+    }
+    function onPointerUp(ev) {
+      if (!dragging) return;
+      dragging = false;
+      canvas.style.cursor = "grab";
+      if (canvas.releasePointerCapture) {
+        try { canvas.releasePointerCapture(ev.pointerId); } catch (_) {}
+      }
+    }
+    canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("pointermove", onPointerMove);
+    canvas.addEventListener("pointerup", onPointerUp);
+    canvas.addEventListener("pointercancel", onPointerUp);
+
+    loop = makeLoop((dt) => {
+      if (state.autoAnim) {
+        state.timeSec += dt;
+        state.animPhase += dt * 0.92;
+        state.tParam = 0.5 - 0.5 * Math.cos(state.animPhase);
+        tSlider.set(state.tParam);
+      }
+      renderFrame();
+    });
+
+    pauseBtn.addEventListener("click", () => {
+      state.autoAnim = !state.autoAnim;
+      if (state.autoAnim) {
+        pauseBtn.textContent = langPack.demoPause;
+        loop.start();
+      } else {
+        pauseBtn.textContent = langPack.demoResume;
+        loop.pause();
+        renderFrame();
+      }
+    });
+
+    resetBtn.addEventListener("click", () => {
+      Object.assign(state, DEFAULT_STATE);
+      readbackDirty = true;
+      syncControls();
+      pauseBtn.textContent = langPack.demoPause;
+      loop.start();
+      renderFrame();
+    });
+
+    stopBtn.addEventListener("click", () => {
+      stopToPreview();
+    });
+
+    let ro = null;
+    if (typeof global.ResizeObserver === "function") {
+      ro = new global.ResizeObserver(() => {
+        if (!destroyed) renderFrame();
+      });
+      ro.observe(canvas);
+    }
+
+    renderFrame();
+    loop.start();
+
+    return {
+      destroy() {
+        destroyed = true;
+        loop.destroy();
+        canvas.removeEventListener("pointerdown", onPointerDown);
+        canvas.removeEventListener("pointermove", onPointerMove);
+        canvas.removeEventListener("pointerup", onPointerUp);
+        canvas.removeEventListener("pointercancel", onPointerUp);
+        if (ro) {
+          ro.disconnect();
+          ro = null;
+        }
+        try { uniformBuf.destroy(); } catch (_) {}
+        try { sceneBuf.destroy(); } catch (_) {}
+        try { readbackBuf.destroy(); } catch (_) {}
       }
     };
   });

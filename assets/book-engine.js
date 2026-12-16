@@ -504,7 +504,7 @@
   ]);
 
   const OPERATOR_WORDS = new Set([
-    "ker", "min", "max", "arg", "exp", "sin", "cos", "tan",
+    "ker", "min", "max", "arg", "exp", "sin", "cos", "tan", "sinh", "cosh", "arccos",
     "log", "ln", "det", "dim", "lim", "sup", "inf", "id", "st"
   ]);
 
