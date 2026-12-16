@@ -1015,7 +1015,7 @@ window.BookEngine.registerChapter("part1_ch02", "ja", [
   "対象 $A$ 上の $\\mathrm{PER}.E$ の分裂 $(Q, \\pi)$（$\\pi^\\circ \\circ \\pi = E \\land \\pi \\circ \\pi^\\circ = \\mathrm{id}_Q$）に対し、次が成り立つ。",
   "1. **関係・関数の降下と一意性**:",
   "   * 任意の関係 $R : B \\leftarrow A$ に対し、",
-  "     $$R \\circ E = R \\;\\equiv\\; \\bigl\\langle \\exists \\bar{R} : B \\leftarrow Q :: \\bar{R} \\circ \\pi = R \\bigr\\rangle$$",
+  "     $$R \\circ E = R \\;\\equiv\\; \\bigl\\langle \\exists \\bar{R} \\in \\mathcal{E}(B \\leftarrow Q) :: \\bar{R} \\circ \\pi = R \\bigr\\rangle$$",
   "     が成り立ち、存在するとき $\\bar{R}$ は一意に $\\bar{R} = R \\circ \\pi^\\circ$ で与えられる。",
   "   * 特に任意の関数 $f : B \\leftarrow A$（$\\mathrm{Fun}.f$）が降下条件 $E \\subseteq \\ker.f$ を満たすとき、$\\bar{f} \\triangleq f \\circ \\pi^\\circ : B \\leftarrow Q$ は関数（$\\mathrm{Fun}.\\bar{f}$）であり、等式 $\\bar{f} \\circ \\pi = f \\circ \\mathrm{dom}.E$ を満たす唯一の射である（特に同値関係 $\\mathrm{id}_A \\subseteq E$ では $\\bar{f} \\circ \\pi = f$）。",
   "2. **積 PER $E \\times E$ への二項演算の降下**: 関係積 $E \\times E : A \\times A \\leftarrow A \\times A$ は PER であり、$\\pi \\times \\pi : Q \\times Q \\leftarrow A \\times A$ がその分裂射をなす。さらに二項演算の関数 $\\oplus : A \\leftarrow A \\times A$（$\\mathrm{Fun}.\\oplus$）が合同条件（@ALG.MagicSquare）",

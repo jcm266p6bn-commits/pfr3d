@@ -1013,7 +1013,7 @@ window.BookEngine.registerChapter("part1_ch02", "en", [
   "For any splitting $(Q, \\pi)$ of a $\\mathrm{PER}.E$ on $A$ ($\\pi^\\circ \\circ \\pi = E \\land \\pi \\circ \\pi^\\circ = \\mathrm{id}_Q$):",
   "1. **Descent and uniqueness for relations and functions**:",
   "   * For any relation $R : B \\leftarrow A$,",
-  "     $$R \\circ E = R \\;\\equiv\\; \\bigl\\langle \\exists \\bar{R} : B \\leftarrow Q :: \\bar{R} \\circ \\pi = R \\bigr\\rangle$$",
+  "     $$R \\circ E = R \\;\\equiv\\; \\bigl\\langle \\exists \\bar{R} \\in \\mathcal{E}(B \\leftarrow Q) :: \\bar{R} \\circ \\pi = R \\bigr\\rangle$$",
   "     and when it exists, $\\bar{R}$ is uniquely given by $\\bar{R} = R \\circ \\pi^\\circ$.",
   "   * In particular, whenever a function $f : B \\leftarrow A$ ($\\mathrm{Fun}.f$) satisfies the descent condition $E \\subseteq \\ker.f$, the morphism $\\bar{f} \\triangleq f \\circ \\pi^\\circ : B \\leftarrow Q$ is a function ($\\mathrm{Fun}.\\bar{f}$) and is the unique morphism satisfying $\\bar{f} \\circ \\pi = f \\circ \\mathrm{dom}.E$ (in particular, $\\bar{f} \\circ \\pi = f$ for an equivalence relation $\\mathrm{id}_A \\subseteq E$).",
   "2. **Descent of binary operations along the product PER $E \\times E$**: The relational product $E \\times E : A \\times A \\leftarrow A \\times A$ is a PER with splitting morphism $\\pi \\times \\pi : Q \\times Q \\leftarrow A \\times A$. Moreover, whenever a binary functional operation $\\oplus : A \\leftarrow A \\times A$ ($\\mathrm{Fun}.\\oplus$) satisfies the congruence condition (@ALG.MagicSquare)",
