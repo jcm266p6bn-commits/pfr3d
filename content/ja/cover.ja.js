@@ -36,7 +36,7 @@ window.BookEngine.registerChapter("cover", "ja", [
   "",
   "### 第4部 光輸送・ミニマル解析力学・非滑らか接触とリアクティブ設計",
   "",
-  "* **第10章 物理ベース光輸送・レンダリング方程式と超有限サンプリング**（執筆予定） — 放射量と保存則からの放射輝度空間不変性、BRDF 公理と基本モデル（Lambert・鏡面反射極限・正規化マイクロファセット）、Kajiya のレンダリング方程式と超有限 Neumann 級数による多重散乱収束、1 バウンス直接照明＋2 階層 BVH 影レイ可視性関数 $V$、および超有限スーパーサンプリング（`RND.HyperSSAA`）とエッジ関数 3 本のエイリアシング解析（ライブデモ `DEMO.Ch10Light`）。",
+  "* **[第10章 物理ベース光輸送・レンダリング方程式と超有限サンプリング](#ch=part4_ch10)** — 追加公理ゼロ。放射量と定常流束保存からの放射輝度空間不変性、BRDF 3 物理公理（Lambert・超準鏡面キャップ核・正規化 Phong と Blinn–Phong 超過反例）、Outermorphism 面積素と傾斜空間積分による Smith $\\Lambda_{\\text{GGX}}$ 導出・GGX–Smith–Schlick 白炉エネルギー保存、測度論ゼロの Cosine/GGX 重点サンプリング、Kajiya レンダリング方程式と超有限 Neumann 級数、2 階層 BVH（TLAS/BLAS × Motor 逆変換影レイ）、および $C_N \\le 3N$ 格子交差上界による超有限スーパーサンプリング（`RND.HyperSSAA`）・MSAA/SSAA 分離・線形平均とガンマ非可換律（ライブデモ `DEMO.Ch10Light`）。",
   "* **第11章 PGA 剛体力学と超有限変分原理**（執筆予定） — 双対慣性写像 $\\mathcal{I}_{\\text{body}}$・ペアリング $\\langle B, P \\rangle$・有理共役 $\\mathcal{I}_M.B$ による剛体運動学・運動量方程式、$\\mathrm{Spin}(3,0,1)$ 上の離散 Euler–Poincaré 変分によるシンプレクティック積分器、および異方性ジャイロ項に対する1ステップ Newton 陰的ジャイロ近似（ライブデモ `DEMO.Ch11Rigid`）。",
   "* **第12章 非滑らか接触・XPBD と摩擦円錐**（執筆予定） — 投機的 OBB 4点接触多様体、拘束ポテンシャル $V_\\alpha.g$ からの2剛体対称 XPBD＋有理 Cayley 姿勢更新と Signorini 相補性条件の回収、次元整合（$j_n = \\lambda_n / \\Delta t$）・片側クランプ付き Lagrange–d'Alembert 速度レベル散逸、および排他2段階 Coulomb 摩擦円錐（ライブデモ `DEMO.Ch12Phys`）。",
   "* **第13章 連続時間 FRP と余代数 `MSF` の統合**（執筆予定） — Choquet 空間の Cartesian 閉性による高階 FRP の連続性と、超有限時間ステップ $+dt$ から余代数 `MSF m a b` への1対1対応。",

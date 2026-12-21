@@ -545,11 +545,13 @@ body.drawer-open .book-main {
   cursor: pointer;
 }
 
+.demo-ctrl.is-disabled,
 .demo-ctrl-check.is-disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
+.demo-ctrl.is-disabled input,
 .demo-ctrl-check.is-disabled input {
   cursor: not-allowed;
 }

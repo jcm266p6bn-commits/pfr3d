@@ -2417,6 +2417,825 @@
     };
   });
 
+  /* ========================================================================
+     DEMO.Ch10Light — Physically Based Light Transport, Two-Level BVH Shadow
+     Rays & Hyperfinite SSAA Magnifier Loupe
+     (TransAlg EDSL demo: sqrt/sin/cos/atan2/exp/log; ZERO mat4x4)
+     ======================================================================== */
+  registerDemo("DEMO.Ch10Light", async function createCh10LightDemo(ctx) {
+    const {
+      canvas,
+      hud,
+      actions,
+      device,
+      wgsl,
+      langPack,
+      resizeCanvasCapped: capSize,
+      createCoarseLoop: makeLoop,
+      stopToPreview
+    } = ctx;
+
+    const ja = isJapaneseLang(langPack);
+    const context = canvas.getContext("webgpu");
+    if (!context) throw new Error("Failed to acquire WebGPU canvas context.");
+    const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
+    context.configure({
+      device,
+      format: canvasFormat,
+      alphaMode: "opaque"
+    });
+
+    const shaderModule = device.createShaderModule({
+      label: "DEMO.Ch10Light (TransAlg EDSL WGSL)",
+      code: wgsl
+    });
+
+    const compInfo = await shaderModule.getCompilationInfo();
+    const errors = compInfo.messages.filter((m) => m.type === "error");
+    if (errors.length > 0) {
+      throw new Error("WGSL compilation error: " + errors.map((e) => `L${e.lineNum}: ${e.message}`).join("; "));
+    }
+
+    const computePipeline = device.createComputePipeline({
+      label: "ch10_update_light",
+      layout: "auto",
+      compute: { module: shaderModule, entryPoint: "cs_update_light" }
+    });
+
+    const renderPipeline = device.createRenderPipeline({
+      label: "ch10_light_render",
+      layout: "auto",
+      vertex: { module: shaderModule, entryPoint: "vs_fullscreen" },
+      fragment: {
+        module: shaderModule,
+        entryPoint: "fs_ch10_light",
+        targets: [{ format: canvasFormat }]
+      },
+      primitive: { topology: "triangle-list" }
+    });
+
+    // Buffers: FrameUniforms (24 floats = 96B) & SceneState (3104B, metrics0..2 at offset 0..48)
+    const uniformData = new Float32Array(24);
+    const uniformBuf = device.createBuffer({
+      label: "ch10_FrameUniforms",
+      size: uniformData.byteLength,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+    });
+    const sceneBuf = device.createBuffer({
+      label: "ch10_SceneState",
+      size: 3104,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC
+    });
+    const readbackBuf = device.createBuffer({
+      label: "ch10_MetricsReadback",
+      size: 48,
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
+    });
+
+    const computeBG = device.createBindGroup({
+      layout: computePipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: uniformBuf } },
+        { binding: 1, resource: { buffer: sceneBuf } }
+      ]
+    });
+    const renderBG0 = device.createBindGroup({
+      layout: renderPipeline.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: { buffer: uniformBuf } }]
+    });
+    const renderBG1 = device.createBindGroup({
+      layout: renderPipeline.getBindGroupLayout(1),
+      entries: [{ binding: 0, resource: { buffer: sceneBuf } }]
+    });
+
+    const DEG2RAD = Math.PI / 180.0;
+    const DEFAULT_STATE = {
+      mode: 0,            // 0: BRDF & White Furnace, 1: 2-Level BVH Shadow, 2: Hyperfinite SSAA Loupe
+      brdfModel: 3,       // 0: Lambert, 1: Norm Phong, 2: Naive Blinn-Phong, 3: GGX-Smith-Schlick
+      alpha: 0.35,        // Roughness alpha in [0.08, 1.00]
+      f0: 1.00,           // Normal-incidence Fresnel F_0 in [0.04, 1.00]
+      thetaODeg: 42,      // Mode 0 outgoing polar angle in [0, 86]
+      sampleWarp: 1,      // 0: Cosine warp, 1: GGX warp
+      lightAzimDeg: 42,   // Light azimuth deg
+      lightElevDeg: 44,   // Light elevation deg
+      lightPower: 125.0,  // Point-light luminous flux Phi_0 (HDR linear)
+      camYaw: 0.42,
+      camPitch: -0.36,
+      camDist: 3.45,
+      focal: 2.05,
+      aaMode: 1,          // 0: 1x1, 1: 2x2 MSAA, 2: 2x2 Pure SSAA, 3: 8x8 Ref
+      postGamma: false,   // false: Linear avg then phi (correct), true: Post-gamma avg (Jensen darkening)
+      loupeU: 0.44,
+      loupeV: 0.72,
+      useShadowBias: true,
+      showTlasBoxes: false,
+      showSamples: true,
+      loupeSplit: true,
+      autoAnim: true,
+      timeSec: 0.0
+    };
+    const state = Object.assign({}, DEFAULT_STATE);
+
+    const MODE_CAMERAS = [
+      { camYaw: 0.42, camPitch: -0.36, camDist: 3.45 },
+      { camYaw: 0.36, camPitch: -0.40, camDist: 4.55 },
+      { camYaw: 0.34, camPitch: -0.42, camDist: 4.45 }
+    ];
+
+    let destroyed = false;
+    let loop = null;
+    let readbackInFlight = false;
+    let readbackDirty = true;
+    let lastReadbackMs = 0;
+
+    let telemetryEl = null;
+    let lastTelemetryHtml = "";
+    function updateTelemetry(arr) {
+      if (!telemetryEl || destroyed) return;
+      let html = "";
+      if (state.mode === 0) {
+        const rhoAt    = arr[0];
+        const rho0     = arr[1];
+        const rhoMax   = arr[2];
+        const pExp     = arr[3];
+        const violated = rhoMax > 1.003;
+        const digits   = (state.brdfModel === 2 || violated) ? 4 : 3;
+        const thRound  = Math.round(state.thetaODeg);
+        const badge = violated
+          ? `<strong style="color:#c93226">${ja ? "⚠ > 1 エネルギー超過!" : "⚠ > 1 VIOLATION!"}</strong>`
+          : `<strong style="color:#0f705d">${ja ? "✓ ≤ 1 保存" : "✓ ≤ 1 Conserved"}</strong>`;
+        const extra = (state.brdfModel === 1 || state.brdfModel === 2)
+          ? `<span class="demo-telemetry-item">p = <strong>${pExp.toFixed(1)}</strong></span> `
+          : (state.brdfModel === 0
+              ? `<span class="demo-telemetry-item">ρ = <strong>${state.f0.toFixed(2)}</strong></span> `
+              : `<span class="demo-telemetry-item">α = <strong>${state.alpha.toFixed(2)}</strong>, F₀ = <strong>${state.f0.toFixed(2)}</strong></span> `);
+        const rhoParts = thRound === 0
+          ? `<span class="demo-telemetry-item">ρ<sub>hd</sub>(0°) = <strong>${rho0.toFixed(digits)}</strong></span> `
+          : `<span class="demo-telemetry-item">ρ<sub>hd</sub>(${thRound}°) = <strong>${rhoAt.toFixed(digits)}</strong></span> ` +
+            `<span class="demo-telemetry-item">ρ<sub>hd</sub>(0°) = <strong>${rho0.toFixed(digits)}</strong></span> `;
+        html =
+          rhoParts +
+          `<span class="demo-telemetry-item">max ρ<sub>hd</sub> = <strong>${rhoMax.toFixed(digits)}</strong></span> ` +
+          extra +
+          `<span class="demo-telemetry-item">${badge}</span>`;
+      } else if (state.mode === 1) {
+        const pbErr   = arr[4];
+        const biasOn  = arr[5] > 0.5;
+        const nBodies = Math.round(arr[6]);
+        const nNodes  = Math.round(arr[7]);
+        const errStr  = pbErr < 1e-3 ? pbErr.toExponential(1) : pbErr.toFixed(5);
+        const biasBadge = biasOn
+          ? `<strong style="color:#0f705d">${ja ? "ON (δ=0.0045, アクネ排除)" : "ON (δ=0.0045, clean)"}</strong>`
+          : `<strong style="color:#c93226">${ja ? "OFF (t_min=0 自己交差アクネ)" : "OFF (t_min=0 shadow acne)"}</strong>`;
+        html =
+          `<span class="demo-telemetry-item">${ja ? "2階層BVH" : "2-Level BVH"}: <strong>${nBodies} ${ja ? "剛体" : "bodies"} / ${nNodes} TLAS</strong></span> ` +
+          `<span class="demo-telemetry-item">|t<sub>world</sub>−t<sub>local</sub>| = <strong>${errStr}</strong></span> ` +
+          `<span class="demo-telemetry-item">${ja ? "影バイアス" : "Shadow Bias"}: ${biasBadge}</span>`;
+      } else {
+        const maeVsRef = arr[8];
+        const linDisp  = arr[9];
+        const postDisp = arr[10];
+        const jRatio   = arr[11];
+        const aaNames  = ja
+          ? ["1×1 中心", "2×2 MSAA", "2×2 純粋SSAA", "8×8 参照"]
+          : ["1×1 Center", "2×2 MSAA", "2×2 Pure SSAA", "8×8 Ref"];
+        const spaceTag = state.postGamma
+          ? `<strong style="color:#c93226">${ja ? "γ後平均 (Jensen 暗潰れ)" : "Post-γ avg (Jensen dark)"}</strong>`
+          : `<strong style="color:#0f705d">${ja ? "線形平均後 φ (正)" : "Linear avg → φ (correct)"}</strong>`;
+        html =
+          `<span class="demo-telemetry-item">${ja ? "標本化" : "Sampling"}: <strong>${aaNames[state.aaMode]}</strong></span> ` +
+          `<span class="demo-telemetry-item">${spaceTag}</span> ` +
+          `<span class="demo-telemetry-item">${ja ? "ルーペ MAE(対8×8)" : "Loupe MAE(vs 8×8)"} = <strong>${maeVsRef.toFixed(4)}</strong></span> ` +
+          `<span class="demo-telemetry-item">${ja ? "基準(4,4,0,0)" : "Ref(4,4,0,0)"}: φ(avg)=<strong>${linDisp.toFixed(3)}</strong> vs avg(φ)=<strong>${postDisp.toFixed(3)}</strong> (×<strong>${jRatio.toFixed(3)}</strong>)</span>`;
+      }
+      if (html !== lastTelemetryHtml) {
+        lastTelemetryHtml = html;
+        telemetryEl.innerHTML = html;
+      }
+    }
+
+    function renderFrame() {
+      if (destroyed) return;
+      const { width, height } = capSize(canvas);
+      // viewport: (width, height, mode, timeSec)
+      uniformData[0]  = width;
+      uniformData[1]  = height;
+      uniformData[2]  = state.mode;
+      uniformData[3]  = state.timeSec;
+      // brdfParams: (brdfModel, alpha, f0, thetaODeg)
+      uniformData[4]  = state.brdfModel;
+      uniformData[5]  = state.alpha;
+      uniformData[6]  = state.f0;
+      uniformData[7]  = state.thetaODeg;
+      // lightCam: (lightAzimRad, lightElevRad, lightPower, sampleWarp)
+      uniformData[8]  = state.lightAzimDeg * DEG2RAD;
+      uniformData[9]  = state.lightElevDeg * DEG2RAD;
+      uniformData[10] = state.lightPower;
+      uniformData[11] = state.sampleWarp;
+      // camOrbit: (camYaw, camPitch, camDist, focal)
+      uniformData[12] = state.camYaw;
+      uniformData[13] = state.camPitch;
+      uniformData[14] = state.camDist;
+      uniformData[15] = state.focal;
+      // ssaaParams: (aaMode, postGamma, loupeU, loupeV)
+      uniformData[16] = state.aaMode;
+      uniformData[17] = state.postGamma ? 1.0 : 0.0;
+      uniformData[18] = state.loupeU;
+      uniformData[19] = state.loupeV;
+      // flags: (useShadowBias, showTlasBoxes, showSamples, loupeSplit)
+      uniformData[20] = state.useShadowBias ? 1.0 : 0.0;
+      uniformData[21] = state.showTlasBoxes ? 1.0 : 0.0;
+      uniformData[22] = state.showSamples ? 1.0 : 0.0;
+      uniformData[23] = state.loupeSplit ? 1.0 : 0.0;
+
+      device.queue.writeBuffer(uniformBuf, 0, uniformData);
+
+      const encoder = device.createCommandEncoder();
+      const cpass = encoder.beginComputePass();
+      cpass.setPipeline(computePipeline);
+      cpass.setBindGroup(0, computeBG);
+      cpass.dispatchWorkgroups(1);
+      cpass.end();
+
+      const nowMs = (typeof performance !== "undefined" ? performance.now() : Date.now());
+      const wantReadback = !readbackInFlight && (readbackDirty || (nowMs - lastReadbackMs >= 500));
+      if (wantReadback) {
+        readbackInFlight = true;
+        readbackDirty = false;
+        lastReadbackMs = nowMs;
+        encoder.copyBufferToBuffer(sceneBuf, 0, readbackBuf, 0, 48);
+      }
+
+      const view = context.getCurrentTexture().createView();
+      const rpass = encoder.beginRenderPass({
+        colorAttachments: [{
+          view,
+          loadOp: "clear",
+          storeOp: "store",
+          clearValue: { r: 0.955, g: 0.949, b: 0.933, a: 1.0 }
+        }]
+      });
+      rpass.setPipeline(renderPipeline);
+      rpass.setBindGroup(0, renderBG0);
+      rpass.setBindGroup(1, renderBG1);
+      rpass.draw(3);
+      rpass.end();
+
+      device.queue.submit([encoder.finish()]);
+
+      if (wantReadback) {
+        readbackBuf.mapAsync(GPUMapMode.READ).then(() => {
+          if (destroyed) {
+            try { readbackBuf.unmap(); } catch (_) {}
+            readbackInFlight = false;
+            return;
+          }
+          const copy = new Float32Array(readbackBuf.getMappedRange().slice(0));
+          readbackBuf.unmap();
+          readbackInFlight = false;
+          updateTelemetry(copy);
+          if (readbackDirty) {
+            renderFrame();
+          }
+        }).catch(() => {
+          readbackInFlight = false;
+        });
+      }
+    }
+
+    // Header actions
+    actions.innerHTML = "";
+    const pauseBtn = document.createElement("button");
+    pauseBtn.type = "button";
+    pauseBtn.className = "pbtn";
+    pauseBtn.textContent = langPack.demoPause;
+
+    const resetBtn = document.createElement("button");
+    resetBtn.type = "button";
+    resetBtn.className = "pbtn";
+    resetBtn.textContent = langPack.demoReset;
+
+    const stopBtn = document.createElement("button");
+    stopBtn.type = "button";
+    stopBtn.className = "pbtn";
+    stopBtn.textContent = langPack.demoStop;
+
+    actions.appendChild(pauseBtn);
+    actions.appendChild(resetBtn);
+    actions.appendChild(stopBtn);
+
+    // Interactive HUD
+    hud.innerHTML = "";
+    hud.classList.remove("step-hidden");
+    canvas.style.cursor = "grab";
+
+    function addSlider(labelText, min, max, step, initVal, fmtFn, onChange) {
+      const wrap = document.createElement("label");
+      wrap.className = "demo-ctrl";
+      const lbl = document.createElement("span");
+      lbl.className = "demo-ctrl-label";
+      lbl.textContent = labelText;
+      const input = document.createElement("input");
+      input.type = "range";
+      input.className = "demo-range";
+      input.min = String(min);
+      input.max = String(max);
+      input.step = String(step);
+      input.value = String(initVal);
+      const val = document.createElement("span");
+      val.className = "demo-ctrl-val";
+      val.textContent = fmtFn(initVal);
+      input.addEventListener("input", () => {
+        const v = parseFloat(input.value);
+        val.textContent = fmtFn(v);
+        onChange(v);
+        readbackDirty = true;
+        renderFrame();
+      });
+      wrap.appendChild(lbl);
+      wrap.appendChild(input);
+      wrap.appendChild(val);
+      hud.appendChild(wrap);
+      return {
+        wrap,
+        input,
+        label: lbl,
+        set(v) {
+          input.value = String(v);
+          val.textContent = fmtFn(v);
+        },
+        setDisabled(flag) {
+          input.disabled = Boolean(flag);
+          wrap.classList.toggle("is-disabled", Boolean(flag));
+        }
+      };
+    }
+
+    function addCheck(labelText, initChecked, onChange) {
+      const wrap = document.createElement("label");
+      wrap.className = "demo-ctrl demo-ctrl-check";
+      const chk = document.createElement("input");
+      chk.type = "checkbox";
+      chk.checked = initChecked;
+      chk.addEventListener("change", () => {
+        onChange(chk.checked);
+        readbackDirty = true;
+        renderFrame();
+      });
+      const lbl = document.createElement("span");
+      lbl.textContent = labelText;
+      wrap.appendChild(chk);
+      wrap.appendChild(lbl);
+      hud.appendChild(wrap);
+      return { input: chk, wrap };
+    }
+
+    // 1. Primary 3-Mode Switcher
+    const modeGroup = document.createElement("div");
+    modeGroup.className = "demo-mode-group";
+    const modeLabels = ja
+      ? ["① BRDF・白炉", "② 2階層BVH影", "③ 超有限SSAA"]
+      : ["1. BRDF & Furnace", "2. 2-Level BVH", "3. Hyperfinite SSAA"];
+    const modeBtns = modeLabels.map((txt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (idx === state.mode ? " active" : "");
+      btn.textContent = txt;
+      btn.addEventListener("click", () => {
+        state.mode = idx;
+        Object.assign(state, MODE_CAMERAS[idx]);
+        if (idx === 1 && state.f0 > 0.5 && state.brdfModel === 3) {
+          state.f0 = 0.08;
+        } else if (idx === 0) {
+          state.f0 = 1.00;
+        } else if (idx === 2) {
+          // Normalize hidden BRDF/F0 controls so Mode 0 choices never leak invisibly into Mode 2
+          state.brdfModel = 3;
+          state.f0 = 0.08;
+        }
+        lastTelemetryHtml = "";
+        if (telemetryEl) {
+          telemetryEl.textContent = ja ? "GPU 計測更新中…" : "Updating GPU metrics…";
+        }
+        readbackDirty = true;
+        syncControls();
+        syncLoopState();
+        renderFrame();
+      });
+      modeGroup.appendChild(btn);
+      return btn;
+    });
+    hud.appendChild(modeGroup);
+
+    // 2. BRDF Model Switcher (Modes 0 & 1)
+    const brdfGroup = document.createElement("div");
+    brdfGroup.className = "demo-mode-group";
+    const brdfLabels = ja
+      ? ["Lambert", "正規化Phong", "素朴Blinn", "GGX-Smith"]
+      : ["Lambert", "Norm Phong", "Naive Blinn", "GGX-Smith"];
+    const brdfBtns = brdfLabels.map((txt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (idx === state.brdfModel ? " active" : "");
+      btn.textContent = txt;
+      btn.addEventListener("click", () => {
+        state.brdfModel = idx;
+        readbackDirty = true;
+        syncControls();
+        renderFrame();
+      });
+      brdfGroup.appendChild(btn);
+      return btn;
+    });
+    hud.appendChild(brdfGroup);
+
+    // 3. Importance Sample Warp Toggle (Mode 0)
+    const warpGroup = document.createElement("div");
+    warpGroup.className = "demo-mode-group";
+    const warpLabels = ["Cosine ψ_cos", "GGX ψ_GGX"];
+    const warpBtns = warpLabels.map((txt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (idx === state.sampleWarp ? " active" : "");
+      btn.textContent = txt;
+      btn.addEventListener("click", () => {
+        state.sampleWarp = idx;
+        readbackDirty = true;
+        syncControls();
+        renderFrame();
+      });
+      warpGroup.appendChild(btn);
+      return btn;
+    });
+    hud.appendChild(warpGroup);
+
+    // 4. AA Sampling Mode Switcher (Mode 2)
+    const aaGroup = document.createElement("div");
+    aaGroup.className = "demo-mode-group";
+    const aaLabels = ["1×1", "2×2 MSAA", "2×2 SSAA", "8×8 Ref"];
+    const aaBtns = aaLabels.map((txt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (idx === state.aaMode ? " active" : "");
+      btn.textContent = txt;
+      btn.addEventListener("click", () => {
+        state.aaMode = idx;
+        readbackDirty = true;
+        syncControls();
+        renderFrame();
+      });
+      aaGroup.appendChild(btn);
+      return btn;
+    });
+    hud.appendChild(aaGroup);
+
+    // 5. Averaging Space Toggle (Mode 2: Linear vs Post-Gamma Jensen Darkening)
+    const gammaGroup = document.createElement("div");
+    gammaGroup.className = "demo-mode-group";
+    const gammaLabels = ja
+      ? ["線形平均後 φ", "γ後平均 (Jensen)"]
+      : ["Linear → φ", "Post-γ (Jensen)"];
+    const gammaBtns = gammaLabels.map((txt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + ((idx === 1) === state.postGamma ? " active" : "");
+      btn.textContent = txt;
+      btn.addEventListener("click", () => {
+        state.postGamma = idx === 1;
+        readbackDirty = true;
+        syncControls();
+        renderFrame();
+      });
+      gammaGroup.appendChild(btn);
+      return btn;
+    });
+    hud.appendChild(gammaGroup);
+
+    // 6. Sliders
+    const alphaSlider = addSlider(
+      ja ? "粗さ α" : "Rough α",
+      0.08, 1.00, 0.01, state.alpha,
+      (v) => Number(v).toFixed(2),
+      (v) => { state.alpha = v; }
+    );
+    const f0Slider = addSlider(
+      "F₀",
+      0.04, 1.00, 0.02, state.f0,
+      (v) => Number(v).toFixed(2),
+      (v) => { state.f0 = v; }
+    );
+    const thetaSlider = addSlider(
+      ja ? "視線角 θₒ" : "View θₒ",
+      0, 86, 1, state.thetaODeg,
+      (v) => Math.round(v) + "°",
+      (v) => { state.thetaODeg = v; }
+    );
+    const azimSlider = addSlider(
+      ja ? "光源方位" : "Light Azim",
+      -180, 180, 2, state.lightAzimDeg,
+      (v) => Math.round(v) + "°",
+      (v) => { state.lightAzimDeg = v; }
+    );
+    const elevSlider = addSlider(
+      ja ? "光源高度" : "Light Elev",
+      15, 78, 1, state.lightElevDeg,
+      (v) => Math.round(v) + "°",
+      (v) => { state.lightElevDeg = v; }
+    );
+
+    // 7. Checkboxes
+    const samplesCtrl = addCheck(ja ? "重点サンプル" : "Samples (64)", state.showSamples, (v) => { state.showSamples = v; });
+    const biasCtrl    = addCheck(ja ? "t_min 影バイアス" : "t_min Shadow Bias", state.useShadowBias, (v) => { state.useShadowBias = v; });
+    const tlasCtrl    = addCheck(ja ? "TLAS 枠表示" : "TLAS Boxes", state.showTlasBoxes, (v) => { state.showTlasBoxes = v; });
+    const splitCtrl   = addCheck(ja ? "左右比較 (右=8×8)" : "Split (R=8×8 Ref)", state.loupeSplit, (v) => { state.loupeSplit = v; });
+
+    // 8. Mode-Contextual Pedagogical Presets
+    const presetGroup0 = document.createElement("div");
+    presetGroup0.className = "demo-mode-group";
+    const presetGroup1 = document.createElement("div");
+    presetGroup1.className = "demo-mode-group";
+    const presetGroup2 = document.createElement("div");
+    presetGroup2.className = "demo-mode-group";
+
+    function addPresetTo(container, labelText, applyFn) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn";
+      btn.textContent = labelText;
+      btn.addEventListener("click", () => {
+        applyFn();
+        readbackDirty = true;
+        syncControls();
+        renderFrame();
+      });
+      container.appendChild(btn);
+    }
+
+    // Mode 0 Presets
+    addPresetTo(presetGroup0, ja ? "GGX 白炉" : "GGX Furnace", () => {
+      state.brdfModel = 3; state.alpha = 0.35; state.f0 = 1.00; state.thetaODeg = 42; state.sampleWarp = 1;
+    });
+    addPresetTo(presetGroup0, ja ? "Blinn 17/16>1 反例" : "Blinn 17/16>1", () => {
+      state.brdfModel = 2; state.alpha = 1.0 / Math.sqrt(3.0); state.f0 = 1.00; state.thetaODeg = 0; state.sampleWarp = 0;
+    });
+    addPresetTo(presetGroup0, ja ? "Phong かすめ暗潰れ" : "Phong Grazing Drop", () => {
+      state.brdfModel = 1; state.alpha = 0.33; state.f0 = 1.00; state.thetaODeg = 82; state.sampleWarp = 0;
+    });
+    addPresetTo(presetGroup0, ja ? "誘電体 Fresnel" : "Dielectric F₀=0.04", () => {
+      state.brdfModel = 3; state.alpha = 0.25; state.f0 = 0.04; state.thetaODeg = 76; state.sampleWarp = 1;
+    });
+
+    // Mode 1 Presets
+    addPresetTo(presetGroup1, ja ? "正常 2階層影" : "Clean 2-Level Shadow", () => {
+      state.useShadowBias = true; state.showTlasBoxes = false; state.brdfModel = 3;
+    });
+    addPresetTo(presetGroup1, ja ? "影アクネ (t_min=0)" : "Shadow Acne (t_min=0)", () => {
+      state.useShadowBias = false; state.showTlasBoxes = false;
+    });
+    addPresetTo(presetGroup1, ja ? "TLAS AABB 枠" : "Show TLAS Boxes", () => {
+      state.useShadowBias = true; state.showTlasBoxes = true;
+    });
+
+    // Mode 2 Presets (explicitly restore canonical camera, light & GGX state so reticles always lock on target)
+    addPresetTo(presetGroup2, ja ? "斜めエッジ (幾何)" : "Diagonal Edge", () => {
+      Object.assign(state, MODE_CAMERAS[2]);
+      state.lightAzimDeg = 42; state.lightElevDeg = 44; state.useShadowBias = true;
+      state.brdfModel = 3; state.f0 = 0.08;
+      state.aaMode = 1; state.postGamma = false; state.loupeSplit = true;
+      state.alpha = 0.26; state.loupeU = 0.44; state.loupeV = 0.72;
+    });
+    addPresetTo(presetGroup2, ja ? "影境界 (MSAA限界)" : "Shadow Edge (MSAA)", () => {
+      Object.assign(state, MODE_CAMERAS[2]);
+      state.lightAzimDeg = 42; state.lightElevDeg = 44; state.useShadowBias = true;
+      state.brdfModel = 3; state.f0 = 0.08;
+      state.aaMode = 1; state.postGamma = false; state.loupeSplit = true;
+      state.alpha = 0.35; state.loupeU = 0.22; state.loupeV = 0.57;
+    });
+    addPresetTo(presetGroup2, ja ? "GGXハイライト (Jensen)" : "GGX Highlight (Jensen)", () => {
+      Object.assign(state, MODE_CAMERAS[2]);
+      state.lightAzimDeg = 42; state.lightElevDeg = 44; state.useShadowBias = true;
+      state.brdfModel = 3; state.f0 = 0.85;
+      state.aaMode = 2; state.postGamma = true; state.loupeSplit = true;
+      state.alpha = 0.11; state.loupeU = 0.625; state.loupeV = 0.565;
+    });
+
+    hud.appendChild(presetGroup0);
+    hud.appendChild(presetGroup1);
+    hud.appendChild(presetGroup2);
+
+    // 9. Context-sensitive Legend Bar
+    const legendBar = document.createElement("div");
+    legendBar.className = "demo-legend";
+    hud.appendChild(legendBar);
+
+    // 10. Live GPU Readback Telemetry Bar
+    telemetryEl = document.createElement("div");
+    telemetryEl.className = "demo-telemetry";
+    telemetryEl.textContent = ja ? "GPU 計測読込中…" : "Reading GPU metrics…";
+    hud.appendChild(telemetryEl);
+
+    function syncModeUI() {
+      const m = state.mode;
+      modeBtns.forEach((b, i) => b.classList.toggle("active", i === m));
+      brdfBtns.forEach((b, i) => b.classList.toggle("active", i === state.brdfModel));
+      warpBtns.forEach((b, i) => b.classList.toggle("active", i === state.sampleWarp));
+      aaBtns.forEach((b, i) => b.classList.toggle("active", i === state.aaMode));
+      gammaBtns.forEach((b, i) => b.classList.toggle("active", (i === 1) === state.postGamma));
+
+      brdfGroup.style.display        = m <= 1 ? "" : "none";
+      warpGroup.style.display        = m === 0 ? "" : "none";
+      aaGroup.style.display          = m === 2 ? "" : "none";
+      gammaGroup.style.display       = m === 2 ? "" : "none";
+      f0Slider.wrap.style.display    = m <= 1 ? "" : "none";
+      thetaSlider.wrap.style.display = m === 0 ? "" : "none";
+      azimSlider.wrap.style.display  = m >= 1 ? "" : "none";
+      elevSlider.wrap.style.display  = m >= 1 ? "" : "none";
+      samplesCtrl.wrap.style.display = m === 0 ? "" : "none";
+      biasCtrl.wrap.style.display    = m >= 1 ? "" : "none";
+      tlasCtrl.wrap.style.display    = m === 1 ? "" : "none";
+      splitCtrl.wrap.style.display   = m === 2 ? "" : "none";
+      presetGroup0.style.display     = m === 0 ? "" : "none";
+      presetGroup1.style.display     = m === 1 ? "" : "none";
+      presetGroup2.style.display     = m === 2 ? "" : "none";
+
+      // Clarify inactive controls in Mode 0 (Lambert ignores alpha & uses F0 as albedo rho; Phong/Blinn fix rho_s = 1)
+      alphaSlider.setDisabled(m === 0 && state.brdfModel === 0);
+      f0Slider.setDisabled(m === 0 && (state.brdfModel === 1 || state.brdfModel === 2));
+      f0Slider.label.textContent = (m === 0 && state.brdfModel === 0) ? "ρ (F₀)" : "F₀";
+
+      // Pause/Resume applies only to Mode 1's animated rigid bodies
+      pauseBtn.disabled = (m !== 1);
+      pauseBtn.textContent = state.autoAnim ? langPack.demoPause : langPack.demoResume;
+
+      canvas.style.cursor = m === 2 ? "crosshair" : "grab";
+
+      if (m === 0) {
+        legendBar.style.display = "";
+        legendBar.innerHTML =
+          `<span class="demo-legend-item"><span class="demo-swatch" style="color:#2e6bc7"></span>ω<sub>o</sub> (${ja ? "視線" : "view"})</span> ` +
+          `<span class="demo-legend-item"><span class="demo-swatch" style="color:#d68f1e"></span>r(ω<sub>o</sub>) (${ja ? "正反射" : "reflect"})</span> ` +
+          `<span class="demo-legend-item"><span class="demo-swatch is-dashed" style="color:#cf382b"></span>ρ<sub>hd</sub> = 1.0 (${ja ? "保存上限" : "ceiling"})</span> ` +
+          `<span class="demo-legend-item"><span class="demo-swatch" style="color:#148777"></span>${ja ? "右上: 白炉球 / 右下: ρ_hd(θ_o) 曲線" : "Right: White-Furnace Sphere & ρ_hd(θ_o)"}</span>`;
+      } else if (m === 2) {
+        legendBar.style.display = "";
+        legendBar.innerHTML =
+          `<span class="demo-legend-item"><span class="demo-swatch" style="color:#f56e28"></span>${ja ? "左画面ドラッグで 8× ルーペ移動" : "Drag left scene to move 8× loupe"}</span> ` +
+          `<span class="demo-legend-item">${ja ? "ルーペ左半分 = 選択モード / 右半分 = 8×8 線形参照" : "Loupe Left = Active Mode / Right = 8×8 Linear Ref"}</span>`;
+      } else {
+        legendBar.style.display = "";
+        legendBar.innerHTML =
+          `<span class="demo-legend-item"><span class="demo-swatch" style="color:#14a894"></span>${ja ? "TLAS 葉 AABB" : "TLAS Leaf AABB"}</span> ` +
+          `<span class="demo-legend-item"><span class="demo-swatch" style="color:#e0941e"></span>${ja ? "動的剛体クラスタ根 AABB" : "Dynamic Cluster Root AABB"}</span> ` +
+          `<span class="demo-legend-item">${ja ? "ドラッグで純 PGA カメラ回転 (4×4 行列ゼロ)" : "Drag to orbit pure PGA camera (zero 4×4 matrices)"}</span>`;
+      }
+    }
+
+    function syncControls() {
+      alphaSlider.set(state.alpha);
+      f0Slider.set(state.f0);
+      thetaSlider.set(state.thetaODeg);
+      azimSlider.set(state.lightAzimDeg);
+      elevSlider.set(state.lightElevDeg);
+      samplesCtrl.input.checked = state.showSamples;
+      biasCtrl.input.checked    = state.useShadowBias;
+      tlasCtrl.input.checked    = state.showTlasBoxes;
+      splitCtrl.input.checked   = state.loupeSplit;
+      syncModeUI();
+    }
+    syncControls();
+
+    // Pointer interaction:
+    // - Modes 0 & 1: smooth 3D PGA camera orbit drag
+    // - Mode 2: click/drag on left 56% scene pane moves the 8x Magnifier Loupe reticle!
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    function updateLoupeFromPointer(ev) {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const nx = (ev.clientX - rect.left) / rect.width;
+      const ny = (ev.clientY - rect.top) / rect.height;
+      if (nx <= 0.56) {
+        state.loupeU = Math.max(0.08, Math.min(0.92, nx / 0.56));
+        state.loupeV = Math.max(0.08, Math.min(0.92, ny));
+        readbackDirty = true;
+        renderFrame();
+      }
+    }
+
+    function onPointerDown(ev) {
+      ev.preventDefault();
+      dragging = true;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      if (canvas.setPointerCapture) {
+        try { canvas.setPointerCapture(ev.pointerId); } catch (_) {}
+      }
+      if (state.mode === 2) {
+        updateLoupeFromPointer(ev);
+      } else {
+        canvas.style.cursor = "grabbing";
+      }
+    }
+    function onPointerMove(ev) {
+      if (!dragging) return;
+      if (state.mode === 2) {
+        updateLoupeFromPointer(ev);
+        return;
+      }
+      const dx = ev.clientX - lastX;
+      const dy = ev.clientY - lastY;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      state.camYaw -= dx * 0.008;
+      state.camPitch = Math.max(-1.28, Math.min(-0.08, state.camPitch - dy * 0.007));
+      renderFrame();
+    }
+    function onPointerUp(ev) {
+      if (!dragging) return;
+      dragging = false;
+      canvas.style.cursor = state.mode === 2 ? "crosshair" : "grab";
+      if (canvas.releasePointerCapture) {
+        try { canvas.releasePointerCapture(ev.pointerId); } catch (_) {}
+      }
+    }
+    canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("pointermove", onPointerMove);
+    canvas.addEventListener("pointerup", onPointerUp);
+    canvas.addEventListener("pointercancel", onPointerUp);
+
+    function syncLoopState() {
+      if (!loop) return;
+      if (state.mode === 1 && state.autoAnim) {
+        loop.start();
+      } else {
+        loop.pause();
+      }
+    }
+
+    loop = makeLoop((dt) => {
+      if (state.autoAnim && state.mode === 1) {
+        state.timeSec += dt;
+        renderFrame();
+      }
+    });
+
+    pauseBtn.addEventListener("click", () => {
+      if (state.mode !== 1) return;
+      state.autoAnim = !state.autoAnim;
+      pauseBtn.textContent = state.autoAnim ? langPack.demoPause : langPack.demoResume;
+      syncLoopState();
+      if (!state.autoAnim) renderFrame();
+    });
+
+    resetBtn.addEventListener("click", () => {
+      const keepMode = state.mode;
+      Object.assign(state, DEFAULT_STATE);
+      state.mode = keepMode;
+      Object.assign(state, MODE_CAMERAS[keepMode]);
+      if (keepMode === 1 || keepMode === 2) state.f0 = 0.08;
+      lastTelemetryHtml = "";
+      readbackDirty = true;
+      syncControls();
+      syncLoopState();
+      renderFrame();
+    });
+
+    stopBtn.addEventListener("click", () => {
+      stopToPreview();
+    });
+
+    let ro = null;
+    if (typeof global.ResizeObserver === "function") {
+      ro = new global.ResizeObserver(() => {
+        if (!destroyed) renderFrame();
+      });
+      ro.observe(canvas);
+    }
+
+    renderFrame();
+    syncLoopState();
+
+    return {
+      destroy() {
+        destroyed = true;
+        loop.destroy();
+        canvas.removeEventListener("pointerdown", onPointerDown);
+        canvas.removeEventListener("pointermove", onPointerMove);
+        canvas.removeEventListener("pointerup", onPointerUp);
+        canvas.removeEventListener("pointercancel", onPointerUp);
+        if (ro) {
+          ro.disconnect();
+          ro = null;
+        }
+        try { uniformBuf.destroy(); } catch (_) {}
+        try { sceneBuf.destroy(); } catch (_) {}
+        try { readbackBuf.destroy(); } catch (_) {}
+      }
+    };
+  });
+
   global.Pfr3dDemoHost = {
     ABI,
     isWebGPUAvailable,

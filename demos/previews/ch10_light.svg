@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-label="DEMO.Ch10Light Physically Based Light Transport, Two-Level BVH Shadow Rays &amp; Hyperfinite SSAA Preview">
+  <defs>
+    <clipPath id="ch10-p1"><rect x="28" y="76" width="554" height="314" rx="6"/></clipPath>
+    <clipPath id="ch10-p2"><rect x="598" y="76" width="334" height="150" rx="6"/></clipPath>
+    <clipPath id="ch10-p3"><rect x="598" y="240" width="334" height="150" rx="6"/></clipPath>
+  </defs>
+
+  <!-- Background & Header -->
+  <rect width="960" height="540" fill="#f6f4ee"/>
+  <text x="28" y="36" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#176b5e">DEMO.Ch10Light</text>
+  <text x="152" y="36" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif" font-size="15.5" font-weight="700" fill="#1d2024">Physically Based Light Transport, Two-Level BVH &amp; Hyperfinite SSAA</text>
+  <text x="28" y="57" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif" font-size="11.5" fill="#5c626b">Compiled from Haskell TransAlg EDSL (ZERO 4&#x00D7;4 matrices) &#x2014; 3 interactive modes: BRDF White Furnace / TLAS-BLAS Shadow / 8&#x00D7; SSAA Loupe</text>
+
+  <!-- ========================================================= -->
+  <!-- Panel 1 (Main Left): White-Furnace rho_hd(theta_o) Monitor -->
+  <!-- ========================================================= -->
+  <rect x="28" y="76" width="554" height="314" rx="6" fill="#faf8f3" stroke="#cbc5b7" stroke-width="1.2"/>
+  <g clip-path="url(#ch10-p1)">
+    <text x="42" y="98" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#176b5e">Mode 0: White-Furnace &#x03C1;_hd(&#x03B8;_o) &#x2264; 1 (@RND.BRDFBasic / @RND.GGXSmithLaws)</text>
+    <!-- Violation Zone (rho_hd > 1.0) -->
+    <rect x="74.00" y="126.00" width="478.00" height="47.25" fill="#f5d9d5" opacity="0.78"/>
+    <text x="428" y="163.25" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="700" fill="#b32e24">VIOLATION (&#x03C1;_hd &gt; 1)</text>
+    <!-- Plot Grid & Axes -->
+    <line x1="74.00" y1="257.62" x2="552.00" y2="257.62" stroke="#e2ddd2" stroke-width="1"/>
+    <line x1="74.00" y1="173.25" x2="552.00" y2="173.25" stroke="#cc382b" stroke-width="1.6" stroke-dasharray="6 4"/>
+    <line x1="74.00" y1="126.00" x2="74.00" y2="342.00" stroke="#8e887d" stroke-width="1.2"/>
+    <line x1="74.00" y1="342.00" x2="552.00" y2="342.00" stroke="#8e887d" stroke-width="1.2"/>
+    <!-- Haskell-evaluated Curves -->
+    <polyline points="74.00,162.64 95.73,163.08 117.45,164.38 139.18,166.54 160.91,169.53 182.64,173.31 204.36,177.83 226.09,183.06 247.82,188.92 269.55,195.36 291.27,202.29 313.00,209.66 334.73,217.36 356.45,225.34 378.18,233.50 399.91,241.77 421.64,250.06 443.36,258.30 465.09,266.42 486.82,274.35 508.55,282.03 530.27,289.43 552.00,296.50" fill="none" stroke="#cf3629" stroke-width="2.6"/>
+    <polyline points="74.00,173.89 95.73,174.26 117.45,175.36 139.18,177.24 160.91,179.92 182.64,183.43 204.36,187.77 226.09,192.90 247.82,198.80 269.55,205.41 291.27,212.69 313.00,220.58 334.73,229.05 356.45,238.04 378.18,247.50 399.91,257.34 421.64,267.44 443.36,277.66 465.09,287.80 486.82,297.61 508.55,306.81 530.27,315.14 552.00,322.35" fill="none" stroke="#2f5aa8" stroke-width="2.2" stroke-dasharray="5 3"/>
+    <polyline points="74.00,201.20 95.73,201.43 117.45,201.46 139.18,201.74 160.91,201.95 182.64,202.36 204.36,202.82 226.09,203.35 247.82,204.00 269.55,204.65 291.27,205.32 313.00,206.21 334.73,207.00 356.45,207.72 378.18,208.53 399.91,209.01 421.64,208.96 443.36,208.69 465.09,207.39 486.82,204.61 508.55,200.26 530.27,193.99 552.00,181.07" fill="none" stroke="#0f7d6e" stroke-width="2.8"/>
+    <polyline points="74.00,336.36 95.73,336.37 117.45,336.37 139.18,336.38 160.91,336.38 182.64,336.38 204.36,336.38 226.09,336.37 247.82,336.34 269.55,336.29 291.27,336.19 313.00,336.03 334.73,335.78 356.45,335.39 378.18,334.84 399.91,334.06 421.64,332.99 443.36,331.59 465.09,329.77 486.82,327.44 508.55,324.49 530.27,320.83 552.00,315.67" fill="none" stroke="#c78214" stroke-width="2.0"/>
+    <circle cx="74.00" cy="162.70" r="4.2" fill="#cf3629" stroke="#faf8f3" stroke-width="1.2"/>
+    <text x="82" y="156.70" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="700" fill="#b32e24">17/16 = 1.0625 &gt; 1 (Blinn-Phong p=4)</text>
+    <!-- Axis Ticks & Labels -->
+    <text x="46" y="176.25" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="700" fill="#b32e24">1.00</text>
+    <text x="46" y="260.62" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#5c626b">0.50</text>
+    <text x="46" y="345.00" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#5c626b">0.00</text>
+    <text x="72" y="358" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#5c626b">0&#x00B0;</text>
+    <text x="230" y="358" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#5c626b">30&#x00B0;</text>
+    <text x="392" y="358" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#5c626b">60&#x00B0;</text>
+    <text x="534" y="358" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#5c626b">88&#x00B0;</text>
+    <!-- Legend Strip -->
+    <text x="42" y="378" font-family="ui-monospace, Menlo, monospace" font-size="8.8" fill="#0f7d6e">&#x2500; GGX (F&#x2080;=1, &#x03B1;=0.35)</text>
+    <text x="186" y="378" font-family="ui-monospace, Menlo, monospace" font-size="8.8" fill="#b0720c">&#x2500; GGX (F&#x2080;=0.04)</text>
+    <text x="306" y="378" font-family="ui-monospace, Menlo, monospace" font-size="8.8" fill="#2f5aa8">-- Phong (p=16, grazing drop)</text>
+    <text x="476" y="378" font-family="ui-monospace, Menlo, monospace" font-size="8.8" fill="#cf3629">&#x2500; Blinn (p=4)</text>
+  </g>
+
+  <!-- ========================================================= -->
+  <!-- Panel 2 (Top-Right): Two-Level BVH & Motor Shadow Pullback -->
+  <!-- ========================================================= -->
+  <rect x="598" y="76" width="334" height="150" rx="6" fill="#f3f8f6" stroke="#cbc5b7" stroke-width="1.2"/>
+  <g clip-path="url(#ch10-p2)">
+    <text x="610" y="95" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="700" fill="#176b5e">Mode 1: TLAS/BLAS Pullback (@RND.TwoLevelShadow)</text>
+    <polygon points="703.76,165.06 824.61,186.93 803.95,238.07 648.22,196.00" fill="#e9e4d9" stroke="#cfc9bc" stroke-width="1"/>
+    <line x1="724.60" y1="164.54" x2="767.81" y2="172.01" stroke="#178070" stroke-width="1.3" stroke-dasharray="4 3"/>
+    <line x1="767.81" y1="172.01" x2="769.45" y2="130.29" stroke="#178070" stroke-width="1.3" stroke-dasharray="4 3"/>
+    <line x1="769.45" y1="130.29" x2="723.58" y2="125.67" stroke="#178070" stroke-width="1.3" stroke-dasharray="4 3"/>
+    <line x1="723.58" y1="125.67" x2="724.60" y2="164.54" stroke="#178070" stroke-width="1.3" stroke-dasharray="4 3"/>
+    <line x1="699.85" y1="180.19" x2="748.70" y2="190.55" stroke="#178070" stroke-width="1.3" stroke-dasharray="4 3"/>
+    <line x1="748.70" y1="190.55" x2="749.21" y2="141.93" stroke="#178070" stroke-width="1.3" stroke-dasharray="4 3"/>
+    <line x1="749.21" y1="141.93" x2="696.95" y2="135.39" stroke="#178070" stroke-width="1.3" stroke-dasharray="4 3"/>
+    <line x1="696.95" y1="135.39" x2="699.85" y2="180.19" stroke="#178070" stroke-width="1.3" stroke-dasharray="4 3"/>
+    <line x1="724.60" y1="164.54" x2="699.85" y2="180.19" stroke="#178070" stroke-width="1.3" stroke-dasharray="4 3"/>
+    <line x1="767.81" y1="172.01" x2="748.70" y2="190.55" stroke="#178070" stroke-width="1.3" stroke-dasharray="4 3"/>
+    <line x1="723.58" y1="125.67" x2="696.95" y2="135.39" stroke="#178070" stroke-width="1.3" stroke-dasharray="4 3"/>
+    <line x1="769.45" y1="130.29" x2="749.21" y2="141.93" stroke="#178070" stroke-width="1.3" stroke-dasharray="4 3"/>
+    <line x1="709.36" y1="149.73" x2="746.74" y2="158.63" stroke="#234685" stroke-width="1.8"/>
+    <line x1="746.74" y1="158.63" x2="758.39" y2="144.47" stroke="#234685" stroke-width="1.8"/>
+    <line x1="758.39" y1="144.47" x2="719.25" y2="133.78" stroke="#234685" stroke-width="1.8"/>
+    <line x1="719.25" y1="133.78" x2="709.36" y2="149.73" stroke="#234685" stroke-width="1.8"/>
+    <line x1="710.14" y1="166.21" x2="749.20" y2="174.32" stroke="#234685" stroke-width="1.8"/>
+    <line x1="749.20" y1="174.32" x2="761.60" y2="160.55" stroke="#234685" stroke-width="1.8"/>
+    <line x1="761.60" y1="160.55" x2="720.62" y2="150.65" stroke="#234685" stroke-width="1.8"/>
+    <line x1="720.62" y1="150.65" x2="710.14" y2="166.21" stroke="#234685" stroke-width="1.8"/>
+    <line x1="709.36" y1="149.73" x2="710.14" y2="166.21" stroke="#234685" stroke-width="1.8"/>
+    <line x1="746.74" y1="158.63" x2="749.20" y2="174.32" stroke="#234685" stroke-width="1.8"/>
+    <line x1="719.25" y1="133.78" x2="720.62" y2="150.65" stroke="#234685" stroke-width="1.8"/>
+    <line x1="758.39" y1="144.47" x2="761.60" y2="160.55" stroke="#234685" stroke-width="1.8"/>
+    <line x1="692.44" y1="189.62" x2="816.75" y2="128.69" stroke="#d47a14" stroke-width="2.1" stroke-dasharray="4 2"/>
+    <circle cx="816.75" cy="128.69" r="5.5" fill="#ebb026" stroke="#b86e0c" stroke-width="1.3"/>
+    <circle cx="692.44" cy="189.62" r="3.5" fill="#c93828"/>
+    <text x="610" y="214" font-family="ui-monospace, Menlo, monospace" font-size="8.6" fill="#2c333d">(&#x2113;_loc, P_loc) = M&#x0303;(&#x2113;, P_hit)M   |   V_2L = V_exact</text>
+  </g>
+
+  <!-- ========================================================= -->
+  <!-- Panel 3 (Bottom-Right): Hyperfinite SSAA & Jensen Darkening -->
+  <!-- ========================================================= -->
+  <rect x="598" y="240" width="334" height="150" rx="6" fill="#faf6f0" stroke="#cbc5b7" stroke-width="1.2"/>
+  <g clip-path="url(#ch10-p3)">
+    <text x="610" y="259" font-family="ui-monospace, Menlo, monospace" font-size="9.8" font-weight="700" fill="#8c3123">Mode 2: Hyperfinite SSAA &amp; Jensen (@RND.ToneGammaLaw)</text>
+    <text x="610" y="282" font-family="ui-monospace, Menlo, monospace" font-size="8.8" fill="#4b525c">HDR edge (4, 4, 0, 0), &#x03C6;(x) = (x/(1+x))^(1/2.2):</text>
+    <!-- Linear Average First Bar -->
+    <text x="610" y="306" font-family="ui-monospace, Menlo, monospace" font-size="8.8" font-weight="700" fill="#0f6956">Linear &#x03C6;(avg)</text>
+    <rect x="702" y="295" width="146.38" height="15" rx="2" fill="#128c7a"/>
+    <text x="854.38" y="306" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="700" fill="#0f6956">0.832</text>
+    <!-- Post-Gamma Average Bar (Darkened!) -->
+    <text x="610" y="334" font-family="ui-monospace, Menlo, monospace" font-size="8.8" font-weight="700" fill="#b83428">Post-&#x03B3; avg(&#x03C6;)</text>
+    <rect x="702" y="323" width="79.51" height="15" rx="2" fill="#cf4432"/>
+    <text x="787.51" y="334" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="700" fill="#b83428">0.452 (&#x00D7;0.543)</text>
+    <text x="610" y="360" font-family="ui-monospace, Menlo, monospace" font-size="8.6" fill="#4b525c">8&#x00D7; Loupe: 1&#x00D7;1 / 2&#x00D7;2 MSAA / 2&#x00D7;2 SSAA / 8&#x00D7;8 Ref</text>
+    <text x="610" y="377" font-family="ui-monospace, Menlo, monospace" font-size="8.6" fill="#5c626b">C_N(L) &#x2264; 3N  &#x21D2;  ||I&#x0304;_N &#x2212; I_ideal|| = O(1/N)</text>
+  </g>
+
+  <!-- Bottom Technical Summary Bar (3 balanced columns) -->
+  <rect x="28" y="404" width="904" height="112" rx="6" fill="#ffffff" stroke="#d5cfc2" stroke-width="1.2"/>
+  <text x="44" y="428" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700" fill="#242930">1. BRDF &amp; White Furnace (@RND.GGXSmithLaws)</text>
+  <text x="44" y="448" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#4b525c">d&#x03C9;_i = 4(&#x03C9;_o&#x00B7;h)d&#x03C9;_h,  &#x222B; D_vis d&#x03C9;_h = 1</text>
+  <text x="44" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" fill="#5d646e">Cosine/GGX [0,1]&#x00B2; warps + Blinn 17/16 warning</text>
+  <text x="44" y="498" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#176b5e">Interactive: Model, &#x03B1;, F&#x2080;, &#x03B8;_o, Sample Warp</text>
+
+  <line x1="330" y1="416" x2="330" y2="504" stroke="#e5e0d4" stroke-width="1"/>
+  <text x="346" y="428" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700" fill="#242930">2. Two-Level BVH Shadow (@RND.TwoLevelShadow)</text>
+  <text x="346" y="448" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#4b525c">TLAS AABB + M&#x0303;(&#x2113;, P_hit)M + static BLAS</text>
+  <text x="346" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" fill="#5d646e">Zero BLAS rebuilds + t_min shadow-acne toggle</text>
+  <text x="346" y="498" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#176b5e">Interactive: Orbit, Light Azim/Elev, TLAS Wire</text>
+
+  <line x1="632" y1="416" x2="632" y2="504" stroke="#e5e0d4" stroke-width="1"/>
+  <text x="648" y="428" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700" fill="#242930">3. Hyperfinite SSAA (@RND.HyperSSAA)</text>
+  <text x="648" y="448" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#4b525c">MSAA vs. SSAA + &#x03C6;(avg) &gt; avg(&#x03C6;)</text>
+  <text x="648" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" fill="#5d646e">8&#x00D7; loupe on edges, shadows &amp; GGX highlights</text>
+  <text x="648" y="498" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#7d7970">Generated by Haskell TransAlg EDSL</text>
+</svg>
