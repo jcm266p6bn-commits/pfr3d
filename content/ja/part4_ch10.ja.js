@@ -20,7 +20,7 @@ window.BookEngine.registerChapter("part4_ch10", "ja", [
   "> **この章の3行サマリ**",
   "> * **この章で追加する公理・構造**: **なし（追加公理 0）**。測度論や確率空間の公理を持ち込まず、第 9 章の立体角積分・定常流束保存・第 5 章の 2-ブレード光線・第 2 章の有限ハイロモーフィズムを組み合わせて放射輝度・BRDF（GGX–Smith–Schlick）・Kajiya 作用素・2 階層 BVH・超有限サンプリングを導入する（@ref:RND.RadiometryDef・@ref:RND.MicrofacetDef・@ref:RND.BVHDef・@ref:RND.HyperSSAA）。",
   "> * **それで解禁されるエンジン機能**: 真空中の放射輝度空間不変性、白炉エネルギー保存を厳密保証する物理ベースシェーディング（GGX–Smith–Schlick）、測度論ゼロの Cosine/GGX 重点サンプリング、多重散乱 Neumann 級数と 1 バウンス直接照明近似（@ref:RND.RenderEq・@ref:RND.NeumannSeries）、Motor 逆変換 2 階層 BVH 影レイ可視性（@ref:RND.TwoLevelShadow）、および $O(1/N)$ 誤差保証付き超有限 SSAA・MSAA/SSAA 分離・線形空間トーンマップ（@ref:RND.SSAAErrorLaws・@ref:RND.ToneGammaLaw・ライブデモ `DEMO.Ch10Light`）。",
-  "> * **まだ先送りするもの**: 双対慣性写像 $\\mathcal{I}_{\\text{body}}$・PGA 剛体変分力学（第 11 章・`DEMO.Ch11Rigid`）、非滑らか接触・XPBD・摩擦円錐（第 12 章・`DEMO.Ch12Phys`）、連続時間 FRP・余代数 `MSF`（第 13 章）、および ADD 検証凍結・Compute Shader タイルラスタライザ本実装（第 14〜16 章）。",
+  "> * **まだ先送りするもの**: 双対慣性写像 $\\mathcal{I}_{\\text{body}}$・PGA 剛体変分力学（第 11 章・`DEMO.Ch11Rigid`）、非滑らか接触・XPBD・摩擦円錐（第 12 章・`DEMO.Ch12Phys`）、連続時間 FRP・余代数 `MSF`（第 13 章）、および ADD 検証凍結・Compute Shader タイルラスタライザ本実装・並列物理ランタイム・完成 MVP（第 14〜17 章）。",
   "",
   "---",
   "",

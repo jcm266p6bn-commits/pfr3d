@@ -762,7 +762,7 @@ window.BookEngine.registerChapter("part3_ch07", "en", [
   "",
   "### Practical Showcase: Completing All 15 Axioms and Bridging to Chapter 8 (Differentiation & Spin Exponentials)",
   "",
-  "With this chapter, the **entire 15-axiom foundation of the monograph** (6 in Chapter 1 + 6 in Chapter 2 + 2 in Chapter 6 + 1 in Chapter 7) is complete. From Chapter 8 all the way to the 60fps MVP of Chapter 16, we will not add a single further axiom—pure calculational reasoning carries the entire 3D engine home.",
+  "With this chapter, the **entire 15-axiom foundation of the monograph** (6 in Chapter 1 + 6 in Chapter 2 + 2 in Chapter 6 + 1 in Chapter 7) is complete. From Chapter 8 all the way to the 60fps MVP of Chapter 17, we will not add a single further axiom—pure calculational reasoning carries the entire 3D engine home.",
   "",
   "The four pillars built here directly drive the chapters ahead:",
   "",

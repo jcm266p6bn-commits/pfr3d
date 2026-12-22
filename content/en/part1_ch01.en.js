@@ -5,7 +5,7 @@ window.BookEngine.registerChapter("part1_ch01", "en", [
   "Here the main narrative of the book (Parts 1–5) begins. Our goal is to build a purely functional reactive 3D engine in Haskell and WebGPU Compute Shaders—with zero $4 \\times 4$ matrices and no fixed-function rasterizer—along a **single calculational path (*calculational style*)**.",
   "",
   "> **Overview of the Completed MVP: \"The PFR3D Showcase\"**",
-  "> By the destination of this book (Chapter 16), four components run together at 60fps in a unified 3D scene:",
+  "> By the destination of this book (Chapter 17), four components run together at 60fps in a unified 3D scene:",
   "> * **Anisotropic Rigid-Body Block Tower (5–8 tiers)**: stable stacking physics driven by contact-manifold graph coloring, a 4-phase single-dispatch Gauss–Seidel projection solver, and square-root-free rational Cayley pose updates.",
   "> * **2-Link CGA-IK Arm**: inverse kinematics solved by locally lifting from Projective Geometric Algebra (PGA) to Conformal Geometric Algebra (CGA) for sphere intersection and point-pair decomposition.",
   "> * **Custom Compute Shader Tiled Rasterizer**: completely atomic-free BMF tile binning, three-edge-function perspective projection with perspective-correct interpolation and inverse depth, and a two-level BVH (TLAS / BLAS with Motor-inverted shadow rays).",

@@ -2040,6 +2040,9 @@
           readbackBuf.unmap();
           readbackInFlight = false;
           updateTelemetry(copy);
+          if (readbackDirty && !state.running && !destroyed) {
+            renderFrame(false);
+          }
           if (readbackDirty && !state.autoAnim) {
             renderFrame();
           }
@@ -2694,6 +2697,9 @@
           readbackBuf.unmap();
           readbackInFlight = false;
           updateTelemetry(copy);
+          if (readbackDirty && !state.running && !destroyed) {
+            renderFrame(false);
+          }
           if (readbackDirty) {
             renderFrame();
           }
@@ -3231,6 +3237,639 @@
         }
         try { uniformBuf.destroy(); } catch (_) {}
         try { sceneBuf.destroy(); } catch (_) {}
+        try { readbackBuf.destroy(); } catch (_) {}
+      }
+    };
+  });
+
+  /* ========================================================================
+     DEMO.Ch11Rigid — Conservative PGA Rigid-Body Dynamics
+     (Tennis Racket / Dzhanibekov Effect, Gravity + Elastic Potential V_alpha,
+      and 3-Integrator Comparison: Explicit Euler vs. Rational Cayley Strang
+      vs. Catto 1-Step Newton Implicit Gyro)
+     (STRICT Layer-1 RatAlg EDSL demo: ZERO sqrt, ZERO trig, ZERO mat4x4;
+      Zero PGA/physics math in JS)
+     ======================================================================== */
+  registerDemo("DEMO.Ch11Rigid", async function createCh11RigidDemo(ctx) {
+    const {
+      canvas,
+      hud,
+      actions,
+      device,
+      wgsl,
+      langPack,
+      resizeCanvasCapped: capSize,
+      createCoarseLoop: makeLoop,
+      stopToPreview
+    } = ctx;
+
+    const ja = isJapaneseLang(langPack);
+    const context = canvas.getContext("webgpu");
+    if (!context) throw new Error("Failed to acquire WebGPU canvas context.");
+    const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
+    context.configure({
+      device,
+      format: canvasFormat,
+      alphaMode: "opaque"
+    });
+
+    const shaderModule = device.createShaderModule({
+      label: "DEMO.Ch11Rigid (Pure RatAlg EDSL WGSL)",
+      code: wgsl
+    });
+
+    const compInfo = await shaderModule.getCompilationInfo();
+    const errors = compInfo.messages.filter((m) => m.type === "error");
+    if (errors.length > 0) {
+      throw new Error("WGSL compilation error: " + errors.map((e) => `L${e.lineNum}: ${e.message}`).join("; "));
+    }
+
+    const computePipeline = device.createComputePipeline({
+      label: "ch11_step_rigid",
+      layout: "auto",
+      compute: { module: shaderModule, entryPoint: "cs_step_rigid" }
+    });
+
+    const renderPipeline = device.createRenderPipeline({
+      label: "ch11_rigid_render",
+      layout: "auto",
+      vertex: { module: shaderModule, entryPoint: "vs_fullscreen" },
+      fragment: {
+        module: shaderModule,
+        entryPoint: "fs_ch11_rigid",
+        targets: [{ format: canvasFormat }]
+      },
+      primitive: { topology: "triangle-list" }
+    });
+
+    // Buffers: FrameUniforms (20 floats = 80B) & SimState (15792B, metrics0..3 at offset 0..64)
+    const uniformData = new Float32Array(20);
+    const uniformBuf = device.createBuffer({
+      label: "ch11_FrameUniforms",
+      size: uniformData.byteLength,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+    });
+    const simBuf = device.createBuffer({
+      label: "ch11_SimState",
+      size: 15792,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC
+    });
+    const readbackBuf = device.createBuffer({
+      label: "ch11_MetricsReadback",
+      size: 64,
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
+    });
+
+    const computeBG = device.createBindGroup({
+      layout: computePipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: uniformBuf } },
+        { binding: 1, resource: { buffer: simBuf } }
+      ]
+    });
+    const renderBG0 = device.createBindGroup({
+      layout: renderPipeline.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: { buffer: uniformBuf } }]
+    });
+    const renderBG1 = device.createBindGroup({
+      layout: renderPipeline.getBindGroupLayout(1),
+      entries: [{ binding: 0, resource: { buffer: simBuf } }]
+    });
+
+    const YAW_WRAP = 3.182597878; // 16 * tan(pi / 16): exact seamless 360-deg wrap for cayley_4step
+    const LAYOUT_CAMERAS = [
+      { camYaw: 0.14, camPitch: -0.32, camDist: 6.75, focal: 2.05 }, // 0: 3-Way Compare (1:1 physical scale)
+      { camYaw: 0.40, camPitch: -0.36, camDist: 3.15, focal: 2.05 }  // 1: Focus Strang (1:1 physical scale)
+    ];
+
+    const DEFAULT_STATE = {
+      scenario: 0,         // 0: Free Rigid Body (Dzhanibekov), 1: Gravity + Smooth Elastic V_alpha
+      layout: 0,           // 0: 3-Way Simultaneous Compare, 1: Focus Strang
+      axisPreset: 0,       // 0: Mid J_2 (Flip), 1: Min J_1 (Stable), 2: Max J_3 (Stable)
+      hStep: 0.032,        // Fixed integrator step width h (Delta t)
+      substeps: 1,         // Steps per animation frame
+      perturbEps: 0.28,    // Transverse initial perturbation around principal axis
+      alphaComp: 0.045,    // Elastic compliance alpha in V_alpha(g) = g^2 / (2 alpha)
+      gravG: 3.5,          // Gravity acceleration magnitude
+      anchorY0: 0.75,      // Elastic reference plane height y_0 (clears floor even at alpha=0.060)
+      omegaMag: 4.2,       // Primary initial spin rate Omega
+      camYaw: LAYOUT_CAMERAS[0].camYaw,
+      camPitch: LAYOUT_CAMERAS[0].camPitch,
+      camDist: LAYOUT_CAMERAS[0].camDist,
+      focal: LAYOUT_CAMERAS[0].focal,
+      showAxesLw: true,
+      poinsotW13: false,
+      running: true
+    };
+    const state = Object.assign({}, DEFAULT_STATE);
+
+    let destroyed = false;
+    let loop = null;
+    let pendingReset = true;
+    let readbackInFlight = false;
+    let readbackDirty = true;
+    let lastReadbackMs = 0;
+
+    let telemetryEl = null;
+    let lastTelemetryHtml = "";
+
+    function fmtExp(v) {
+      if (!isFinite(v)) return "NaN";
+      if (v === 0) return "0.0";
+      return v < 1e-3 ? v.toExponential(1) : v.toFixed(4);
+    }
+
+    function updateTelemetry(arr) {
+      if (!telemetryEl || destroyed) return;
+      const eStrang  = arr[0];
+      const eEuler   = arr[1];
+      const eCatto   = arr[2];
+      const simTime  = arr[3];
+      const l2Err    = arr[4];
+      const pwErr    = arr[5];
+      const unitErr  = arr[6];
+      const psi2     = arr[7];
+      const detRatio = arr[8];
+      const detBound = arr[9];
+      const eulerBlw = arr[10] > 0.5;
+      const eLbl     = state.scenario === 0 ? "T/T₀" : "E/E₀";
+
+      const eulerTag = eulerBlw
+        ? `<strong style="color:#c93226">${ja ? "爆発停止 (>18×)!" : "BLOWN UP (>18×)!"}</strong>`
+        : `<strong style="color:${eEuler > 1.08 ? "#c93226" : "#7a4424"}">${eEuler.toFixed(3)}</strong>`;
+      const boundTitle = ja
+        ? `有理下界 1 − r² − r²·r₁ = ${detBound.toFixed(4)}（@PHY.CattoDet(2)）`
+        : `Rational lower bound 1 − r² − r²·r₁ = ${detBound.toFixed(4)} (@PHY.CattoDet(2))`;
+      const detText = detBound > 0
+        ? `${detRatio.toFixed(4)} &ge; ${detBound.toFixed(3)}`
+        : `${detRatio.toFixed(4)} &gt; 0`;
+      const detBadge = detRatio > 0.0156
+        ? `<strong style="color:#1b4f9c" title="${boundTitle}">${detText}</strong>`
+        : `<strong style="color:#c93226" title="${boundTitle}">${detRatio.toFixed(4)}</strong>`;
+
+      let html =
+        `<span class="demo-telemetry-item">t = <strong>${simTime.toFixed(1)}s</strong></span> ` +
+        `<span class="demo-telemetry-item" style="color:#b83428">Euler ${eLbl}: ${eulerTag}</span> ` +
+        `<span class="demo-telemetry-item" style="color:#0f6e5e">Strang ${eLbl}: <strong>${eStrang.toFixed(4)}</strong></span> ` +
+        `<span class="demo-telemetry-item" style="color:#1b4f9c">Catto ${eLbl}: <strong>${eCatto.toFixed(4)}</strong></span> ` +
+        `<span class="demo-telemetry-item">|M M̃−1| = <strong>${fmtExp(unitErr)}</strong></span> `;
+
+      if (state.scenario === 0) {
+        const psiZone = psi2 > 0.05 ? "Ψ₂&gt;0 (J₁)" : (psi2 < -0.05 ? "Ψ₂&lt;0 (J₃)" : "Ψ₂≈0 (sep)");
+        html +=
+          `<span class="demo-telemetry-item">|Δ‖L‖²|/‖L₀‖² = <strong>${fmtExp(l2Err)}</strong></span> ` +
+          `<span class="demo-telemetry-item">‖ΔP<sub>w</sub>‖₁ = <strong>${fmtExp(pwErr)}</strong></span> ` +
+          `<span class="demo-telemetry-item">${psiZone}</span> `;
+      } else {
+        html +=
+          `<span class="demo-telemetry-item">T = <strong>${arr[12].toFixed(2)}</strong>, V = <strong>${arr[13].toFixed(2)}</strong></span> `;
+      }
+      html += `<span class="demo-telemetry-item">det K/(J₁J₂J₃) = ${detBadge}</span>`;
+
+      if (html !== lastTelemetryHtml) {
+        lastTelemetryHtml = html;
+        telemetryEl.innerHTML = html;
+      }
+    }
+
+    function renderFrame(doStep) {
+      if (destroyed) return;
+      const { width, height } = capSize(canvas);
+      const resetFlag = pendingReset ? 1.0 : 0.0;
+      const stepN = (doStep && state.running && !pendingReset) ? state.substeps : 0;
+
+      // Pack FrameUniforms (20 floats = 80B)
+      uniformData[0]  = width;
+      uniformData[1]  = height;
+      uniformData[2]  = state.scenario;
+      uniformData[3]  = state.layout;
+      uniformData[4]  = state.hStep;
+      uniformData[5]  = stepN;
+      uniformData[6]  = state.axisPreset;
+      uniformData[7]  = state.perturbEps;
+      uniformData[8]  = state.alphaComp;
+      uniformData[9]  = state.gravG;
+      uniformData[10] = state.anchorY0;
+      uniformData[11] = state.omegaMag;
+      uniformData[12] = state.camYaw;
+      uniformData[13] = state.camPitch;
+      uniformData[14] = state.camDist;
+      uniformData[15] = state.focal;
+      uniformData[16] = resetFlag;
+      uniformData[17] = state.showAxesLw ? 1.0 : 0.0;
+      uniformData[18] = state.poinsotW13 ? 1.0 : 0.0;
+      uniformData[19] = (stepN === 0 && !pendingReset) ? 1.0 : 0.0;
+
+      pendingReset = false;
+      device.queue.writeBuffer(uniformBuf, 0, uniformData);
+
+      const encoder = device.createCommandEncoder();
+      const cpass = encoder.beginComputePass();
+      cpass.setPipeline(computePipeline);
+      cpass.setBindGroup(0, computeBG);
+      cpass.dispatchWorkgroups(1);
+      cpass.end();
+
+      const nowMs = (typeof performance !== "undefined" ? performance.now() : Date.now());
+      const wantReadback = !readbackInFlight && (readbackDirty || (nowMs - lastReadbackMs >= 200));
+      if (wantReadback) {
+        readbackInFlight = true;
+        readbackDirty = false;
+        lastReadbackMs = nowMs;
+        encoder.copyBufferToBuffer(simBuf, 0, readbackBuf, 0, 64);
+      }
+
+      const view = context.getCurrentTexture().createView();
+      const rpass = encoder.beginRenderPass({
+        colorAttachments: [{
+          view,
+          loadOp: "clear",
+          storeOp: "store",
+          clearValue: { r: 0.955, g: 0.949, b: 0.933, a: 1.0 }
+        }]
+      });
+      rpass.setPipeline(renderPipeline);
+      rpass.setBindGroup(0, renderBG0);
+      rpass.setBindGroup(1, renderBG1);
+      rpass.draw(3);
+      rpass.end();
+
+      device.queue.submit([encoder.finish()]);
+
+      if (wantReadback) {
+        readbackBuf.mapAsync(GPUMapMode.READ).then(() => {
+          if (destroyed) {
+            try { readbackBuf.unmap(); } catch (_) {}
+            readbackInFlight = false;
+            return;
+          }
+          const copy = new Float32Array(readbackBuf.getMappedRange().slice(0));
+          readbackBuf.unmap();
+          readbackInFlight = false;
+          updateTelemetry(copy);
+          if (readbackDirty && !state.running && !destroyed) {
+            renderFrame(false);
+          }
+        }).catch(() => {
+          readbackInFlight = false;
+        });
+      }
+    }
+
+    // Header actions (Pause/Resume, Reset, Stop)
+    actions.innerHTML = "";
+    const pauseBtn = document.createElement("button");
+    pauseBtn.type = "button";
+    pauseBtn.className = "pbtn";
+    pauseBtn.textContent = langPack.demoPause;
+
+    const resetBtn = document.createElement("button");
+    resetBtn.type = "button";
+    resetBtn.className = "pbtn";
+    resetBtn.textContent = langPack.demoReset;
+
+    const stopBtn = document.createElement("button");
+    stopBtn.type = "button";
+    stopBtn.className = "pbtn";
+    stopBtn.textContent = langPack.demoStop;
+
+    actions.appendChild(pauseBtn);
+    actions.appendChild(resetBtn);
+    actions.appendChild(stopBtn);
+
+    // Interactive HUD
+    hud.innerHTML = "";
+    hud.classList.remove("step-hidden");
+    canvas.style.cursor = "grab";
+
+    function triggerReset() {
+      pendingReset = true;
+      readbackDirty = true;
+      renderFrame(false);
+    }
+
+    function addSlider(labelText, min, max, step, initVal, fmtFn, onChange) {
+      const wrap = document.createElement("label");
+      wrap.className = "demo-ctrl";
+      const lbl = document.createElement("span");
+      lbl.className = "demo-ctrl-label";
+      lbl.textContent = labelText;
+      const input = document.createElement("input");
+      input.type = "range";
+      input.className = "demo-range";
+      input.min = String(min);
+      input.max = String(max);
+      input.step = String(step);
+      input.value = String(initVal);
+      const val = document.createElement("span");
+      val.className = "demo-ctrl-val";
+      val.textContent = fmtFn(initVal);
+      input.addEventListener("input", () => {
+        const v = parseFloat(input.value);
+        val.textContent = fmtFn(v);
+        onChange(v);
+      });
+      wrap.appendChild(lbl);
+      wrap.appendChild(input);
+      wrap.appendChild(val);
+      hud.appendChild(wrap);
+      return {
+        wrap,
+        input,
+        set(v) {
+          input.value = String(v);
+          val.textContent = fmtFn(v);
+        }
+      };
+    }
+
+    function addCheck(labelText, initChecked, onChange) {
+      const wrap = document.createElement("label");
+      wrap.className = "demo-ctrl demo-ctrl-check";
+      const chk = document.createElement("input");
+      chk.type = "checkbox";
+      chk.checked = initChecked;
+      chk.addEventListener("change", () => {
+        onChange(chk.checked);
+        renderFrame(false);
+      });
+      const lbl = document.createElement("span");
+      lbl.textContent = labelText;
+      wrap.appendChild(chk);
+      wrap.appendChild(lbl);
+      hud.appendChild(wrap);
+      return { input: chk, wrap };
+    }
+
+    // 1. Scenario Switcher (Free Dzhanibekov vs. Gravity + Smooth Elastic Potential V_alpha)
+    const scenGroup = document.createElement("div");
+    scenGroup.className = "demo-mode-group";
+    const scenLabels = ja
+      ? ["① 自由剛体 (中間軸反転)", "② 重力＋弾性 V_α(g)"]
+      : ["1. Free Body (Dzhanibekov)", "2. Gravity + Elastic V_α(g)"];
+    const scenBtns = scenLabels.map((txt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (idx === state.scenario ? " active" : "");
+      btn.textContent = txt;
+      btn.addEventListener("click", () => {
+        state.scenario = idx;
+        if (idx === 1 && state.hStep > 0.024) {
+          state.hStep = 0.016;
+        } else if (idx === 0 && state.hStep < 0.020) {
+          state.hStep = DEFAULT_STATE.hStep;
+        }
+        syncControls();
+        triggerReset();
+      });
+      scenGroup.appendChild(btn);
+      return btn;
+    });
+    hud.appendChild(scenGroup);
+
+    // 2. Layout Switcher (3-Way Compare vs. Focus Strang)
+    const layGroup = document.createElement("div");
+    layGroup.className = "demo-mode-group";
+    const layLabels = ja
+      ? ["3手法同時比較", "単体拡大 (Strang)"]
+      : ["3-Way Compare", "Focus (Strang)"];
+    const layBtns = layLabels.map((txt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (idx === state.layout ? " active" : "");
+      btn.textContent = txt;
+      btn.addEventListener("click", () => {
+        state.layout = idx;
+        Object.assign(state, LAYOUT_CAMERAS[idx]);
+        syncControls();
+        renderFrame(false);
+      });
+      layGroup.appendChild(btn);
+      return btn;
+    });
+    hud.appendChild(layGroup);
+
+    // 3. Sliders
+    const hSlider = addSlider(
+      ja ? "刻み幅 h" : "Step h",
+      0.006, 0.052, 0.002, state.hStep,
+      (v) => Number(v).toFixed(3),
+      (v) => { state.hStep = v; triggerReset(); }
+    );
+    const epsSlider = addSlider(
+      ja ? "初期摂動 ε" : "Perturb ε",
+      0.04, 0.70, 0.02, state.perturbEps,
+      (v) => Number(v).toFixed(2),
+      (v) => { state.perturbEps = v; triggerReset(); }
+    );
+    const alphaSlider = addSlider(
+      ja ? "弾性 α" : "Compliance α",
+      0.015, 0.060, 0.005, state.alphaComp,
+      (v) => Number(v).toFixed(3),
+      (v) => { state.alphaComp = v; triggerReset(); }
+    );
+
+    // 4. Checkboxes
+    const axesCtrl = addCheck(ja ? "主軸＆L_w" : "Axes & L_w", state.showAxesLw, (v) => { state.showAxesLw = v; });
+    const sepCtrl  = addCheck(ja ? "Poinsot (ω₁,ω₃)" : "Poinsot (ω₁,ω₃)", state.poinsotW13, (v) => { state.poinsotW13 = v; });
+
+    // 5. Contextual Pedagogical Presets
+    const presetFree = document.createElement("div");
+    presetFree.className = "demo-mode-group";
+    const presetPot = document.createElement("div");
+    presetPot.className = "demo-mode-group";
+
+    function addPreset(container, labelText, applyFn) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn";
+      btn.textContent = labelText;
+      btn.addEventListener("click", () => {
+        applyFn();
+        syncControls();
+        triggerReset();
+      });
+      container.appendChild(btn);
+      return btn;
+    }
+
+    const pBtnJ2 = addPreset(presetFree, ja ? "中間軸 J₂ 反転" : "Mid-Axis J₂ Flip", () => {
+      state.axisPreset = 0; state.hStep = 0.032; state.perturbEps = 0.28; state.poinsotW13 = false;
+    });
+    const pBtnJ1 = addPreset(presetFree, ja ? "最小軸 J₁ 安定" : "Min-Axis J₁ Stable", () => {
+      state.axisPreset = 1; state.hStep = 0.030; state.perturbEps = 0.24; state.poinsotW13 = true;
+    });
+    const pBtnJ3 = addPreset(presetFree, ja ? "最大軸 J₃ 安定" : "Max-Axis J₃ Stable", () => {
+      state.axisPreset = 2; state.hStep = 0.030; state.perturbEps = 0.24; state.poinsotW13 = true;
+    });
+    addPreset(presetFree, ja ? "大刻み爆発 (h=0.048)" : "Large Step (h=0.048)", () => {
+      state.axisPreset = 0; state.hStep = 0.048; state.perturbEps = 0.34;
+    });
+
+    addPreset(presetPot, ja ? "標準バネ (α=0.045)" : "Elastic (α=0.045)", () => {
+      state.alphaComp = 0.045; state.hStep = 0.016;
+    });
+    addPreset(presetPot, ja ? "硬いバネ (α=0.020)" : "Stiff (α=0.020)", () => {
+      state.alphaComp = 0.020; state.hStep = 0.016;
+    });
+
+    hud.appendChild(presetFree);
+    hud.appendChild(presetPot);
+
+    // 6. Legend Bar
+    const legendBar = document.createElement("div");
+    legendBar.className = "demo-legend";
+    hud.appendChild(legendBar);
+
+    // 7. Live GPU Readback Telemetry Bar
+    telemetryEl = document.createElement("div");
+    telemetryEl.className = "demo-telemetry";
+    telemetryEl.textContent = ja ? "GPU 物理計測読込中…" : "Reading GPU physics telemetry…";
+    hud.appendChild(telemetryEl);
+
+    function syncControls() {
+      scenBtns.forEach((b, i) => b.classList.toggle("active", i === state.scenario));
+      layBtns.forEach((b, i) => b.classList.toggle("active", i === state.layout));
+      pBtnJ2.classList.toggle("active", state.scenario === 0 && state.axisPreset === 0);
+      pBtnJ1.classList.toggle("active", state.scenario === 0 && state.axisPreset === 1);
+      pBtnJ3.classList.toggle("active", state.scenario === 0 && state.axisPreset === 2);
+
+      hSlider.set(state.hStep);
+      epsSlider.set(state.perturbEps);
+      alphaSlider.set(state.alphaComp);
+      axesCtrl.input.checked = state.showAxesLw;
+      sepCtrl.input.checked  = state.poinsotW13;
+
+      epsSlider.wrap.style.display   = state.scenario === 0 ? "" : "none";
+      alphaSlider.wrap.style.display = state.scenario === 1 ? "" : "none";
+      presetFree.style.display       = state.scenario === 0 ? "" : "none";
+      presetPot.style.display        = state.scenario === 1 ? "" : "none";
+
+      const midCardDesc = state.scenario === 0
+        ? (ja ? "中段: Casimir ‖L‖²/‖L₀‖²" : "Mid: Casimir ‖L‖²/‖L₀‖²")
+        : (ja ? "中段: Strang T/E₀ (緑) vs V/E₀ (橙)" : "Mid: Strang T/E₀ (teal) vs V/E₀ (amber)");
+      const botCardDesc = state.poinsotW13
+        ? (ja ? "下段: Poinsot (ω₁,ω₃) Ψ₂=0 断面" : "Bot: Poinsot (ω₁,ω₃) Ψ₂=0")
+        : (ja ? "下段: Poinsot 3D 位相軌跡" : "Bot: Poinsot 3D Phase Orbit");
+
+      const eulerLbl = state.layout === 0
+        ? (ja ? "左: 陽的Euler (爆発)" : "L: Explicit Euler (blow-up)")
+        : (ja ? "赤: 陽的Euler (グラフ)" : "Coral: Explicit Euler (plot)");
+      const strangLbl = state.layout === 0
+        ? (ja ? "中: 有理Cayley Strang (保存)" : "C: Rational Cayley Strang (exact)")
+        : (ja ? "緑: 有理Cayley Strang (3D表示中)" : "Teal: Rational Cayley Strang (3D view)");
+      const cattoLbl = state.layout === 0
+        ? (ja ? "右: Catto Newton (散逸)" : "R: Catto Newton (dissipative)")
+        : (ja ? "青: Catto Newton (グラフ)" : "Cobalt: Catto Newton (plot)");
+
+      legendBar.innerHTML =
+        `<span class="demo-legend-item"><span class="demo-swatch" style="color:#cc4738"></span>${eulerLbl}</span> ` +
+        `<span class="demo-legend-item"><span class="demo-swatch" style="color:#148575"></span>${strangLbl}</span> ` +
+        `<span class="demo-legend-item"><span class="demo-swatch" style="color:#2e61b8"></span>${cattoLbl}</span> ` +
+        `<span class="demo-legend-item"><span class="demo-swatch" style="color:#8c38a8"></span>L<sub>w</sub></span> ` +
+        `<span class="demo-legend-item">${midCardDesc} / ${botCardDesc}</span>`;
+    }
+    syncControls();
+
+    // Pointer interaction: smooth pure-RatAlg PGA camera orbit drag (zero sin/cos/mat4x4!)
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    function onPointerDown(ev) {
+      ev.preventDefault();
+      dragging = true;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      canvas.style.cursor = "grabbing";
+      if (canvas.setPointerCapture) {
+        try { canvas.setPointerCapture(ev.pointerId); } catch (_) {}
+      }
+    }
+    function onPointerMove(ev) {
+      if (!dragging) return;
+      const dx = ev.clientX - lastX;
+      const dy = ev.clientY - lastY;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      state.camYaw -= dx * 0.008;
+      if (state.camYaw > YAW_WRAP) state.camYaw -= 2 * YAW_WRAP;
+      if (state.camYaw < -YAW_WRAP) state.camYaw += 2 * YAW_WRAP;
+      state.camPitch = Math.max(-1.25, Math.min(-0.04, state.camPitch - dy * 0.007));
+      if (!state.running) renderFrame(false);
+    }
+    function onPointerUp(ev) {
+      if (!dragging) return;
+      dragging = false;
+      canvas.style.cursor = "grab";
+      if (canvas.releasePointerCapture) {
+        try { canvas.releasePointerCapture(ev.pointerId); } catch (_) {}
+      }
+    }
+    canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("pointermove", onPointerMove);
+    canvas.addEventListener("pointerup", onPointerUp);
+    canvas.addEventListener("pointercancel", onPointerUp);
+
+    loop = makeLoop(() => {
+      renderFrame(true);
+    });
+
+    pauseBtn.addEventListener("click", () => {
+      state.running = !state.running;
+      if (state.running) {
+        pauseBtn.textContent = langPack.demoPause;
+        loop.start();
+      } else {
+        pauseBtn.textContent = langPack.demoResume;
+        loop.pause();
+        renderFrame(false);
+      }
+    });
+
+    resetBtn.addEventListener("click", () => {
+      const keepScen = state.scenario;
+      const keepLay  = state.layout;
+      Object.assign(state, DEFAULT_STATE);
+      state.scenario = keepScen;
+      state.layout   = keepLay;
+      if (keepScen === 1) state.hStep = 0.016;
+      Object.assign(state, LAYOUT_CAMERAS[keepLay]);
+      pauseBtn.textContent = langPack.demoPause;
+      syncControls();
+      triggerReset();
+      loop.start();
+    });
+
+    stopBtn.addEventListener("click", () => {
+      stopToPreview();
+    });
+
+    let ro = null;
+    if (typeof global.ResizeObserver === "function") {
+      ro = new global.ResizeObserver(() => {
+        if (!destroyed) renderFrame(false);
+      });
+      ro.observe(canvas);
+    }
+
+    renderFrame(false);
+    loop.start();
+
+    return {
+      destroy() {
+        destroyed = true;
+        loop.destroy();
+        canvas.removeEventListener("pointerdown", onPointerDown);
+        canvas.removeEventListener("pointermove", onPointerMove);
+        canvas.removeEventListener("pointerup", onPointerUp);
+        canvas.removeEventListener("pointercancel", onPointerUp);
+        if (ro) {
+          ro.disconnect();
+          ro = null;
+        }
+        try { uniformBuf.destroy(); } catch (_) {}
+        try { simBuf.destroy(); } catch (_) {}
         try { readbackBuf.destroy(); } catch (_) {}
       }
     };
