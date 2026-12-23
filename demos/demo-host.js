@@ -3875,6 +3875,719 @@
     };
   });
 
+  /* ========================================================================
+     DEMO.Ch12Phys — Nonsmooth Contact, XPBD & the Friction Cone
+     (Mode 0: Rigid-Body Stacking Tower — Sequential PGS vs. Parallel Jacobi,
+      Rational Cayley vs. Naive Linear Pose Updates, Compliance alpha & Substeps;
+      Mode 1: Inclined-Plane Friction Cone & One-Sided Restitution —
+      tan(theta) <= mu_s zero-drift STICK vs. SLIDE, adhesion-free bounce)
+     (Zero PGA/physics math in JS; all 4 phases compiled from Haskell EDSL)
+     ======================================================================== */
+  registerDemo("DEMO.Ch12Phys", async function createCh12PhysDemo(ctx) {
+    const {
+      canvas,
+      hud,
+      actions,
+      device,
+      wgsl,
+      langPack,
+      resizeCanvasCapped: capSize,
+      createCoarseLoop: makeLoop,
+      stopToPreview
+    } = ctx;
+
+    const ja = isJapaneseLang(langPack);
+    const context = canvas.getContext("webgpu");
+    if (!context) throw new Error("Failed to acquire WebGPU canvas context.");
+    const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
+    context.configure({
+      device,
+      format: canvasFormat,
+      alphaMode: "opaque"
+    });
+
+    const shaderModule = device.createShaderModule({
+      label: "DEMO.Ch12Phys (4-Phase PGA Contact & XPBD WGSL)",
+      code: wgsl
+    });
+
+    const compInfo = await shaderModule.getCompilationInfo();
+    const errors = compInfo.messages.filter((m) => m.type === "error");
+    if (errors.length > 0) {
+      throw new Error("WGSL compilation error: " + errors.map((e) => `L${e.lineNum}: ${e.message}`).join("; "));
+    }
+
+    const computePipeline = device.createComputePipeline({
+      label: "ch12_step_phys",
+      layout: "auto",
+      compute: { module: shaderModule, entryPoint: "cs_step_ch12" }
+    });
+
+    const renderPipeline = device.createRenderPipeline({
+      label: "ch12_phys_render",
+      layout: "auto",
+      vertex: { module: shaderModule, entryPoint: "vs_fullscreen" },
+      fragment: {
+        module: shaderModule,
+        entryPoint: "fs_ch12_phys",
+        targets: [{ format: canvasFormat }]
+      },
+      primitive: { topology: "triangle-list" }
+    });
+
+    // Buffers: FrameUniforms (24 floats = 96B) & SimState (11520B, metrics0..3 at offset 0..64)
+    const uniformData = new Float32Array(24);
+    const uniformBuf = device.createBuffer({
+      label: "ch12_FrameUniforms",
+      size: uniformData.byteLength,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+    });
+    const simBuf = device.createBuffer({
+      label: "ch12_SimState",
+      size: 11520,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC
+    });
+    const readbackBuf = device.createBuffer({
+      label: "ch12_MetricsReadback",
+      size: 64,
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
+    });
+
+    const computeBG = device.createBindGroup({
+      layout: computePipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: uniformBuf } },
+        { binding: 1, resource: { buffer: simBuf } }
+      ]
+    });
+    const renderBG0 = device.createBindGroup({
+      layout: renderPipeline.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: { buffer: uniformBuf } }]
+    });
+    const renderBG1 = device.createBindGroup({
+      layout: renderPipeline.getBindGroupLayout(1),
+      entries: [{ binding: 0, resource: { buffer: simBuf } }]
+    });
+
+    const YAW_WRAP = 3.182597878; // 16 * tan(pi/16): seamless 360-deg wrap for cayley_4step
+    const SCEN_CAMERAS = [
+      { camYaw: 0.36, camPitch: -0.24, camDist: 6.40, focal: 2.05 }, // 0: 5-Box Tower
+      { camYaw: 0.22, camPitch: -0.25, camDist: 6.75, focal: 2.05 }  // 1: Ramp & Bounce
+    ];
+
+    const DEFAULT_STATE = {
+      scenario: 0,         // 0: Stacking Tower, 1: Inclined Ramp & Bounce
+      towerPreset: 0,      // 0: 5-Box Stack, 1: 1x3x1 Jacobi Counterexample, 2: Angled Drop
+      solverMode: 0,       // 0: Sequential PGS, 1: Parallel Unrelaxed Jacobi
+      poseMode: 0,         // 0: Rational Cayley U(dB), 1: Naive Linear M(1 - 0.5 dB)
+      nSub: 8,             // Substeps per 1/60s frame
+      compliance: 0.000,   // Physical compliance alpha
+      rampDeg: 24,         // Ramp inclination angle theta in degrees (tan 24 = 0.445 <= 0.50)
+      muS: 0.50,           // Static friction coefficient mu_s
+      muK: 0.40,           // Kinetic friction coefficient mu_k
+      restE: 0.75,         // Restitution coefficient e in [0, 1]
+      gravG: 9.81,         // Gravity acceleration
+      dropOnRamp: false,   // Drop ramp block from above vs seated flush
+      showManifolds: true, // Render 4-point contact manifolds & normal arrows
+      camYaw: SCEN_CAMERAS[0].camYaw,
+      camPitch: SCEN_CAMERAS[0].camPitch,
+      camDist: SCEN_CAMERAS[0].camDist,
+      focal: SCEN_CAMERAS[0].focal,
+      running: true
+    };
+    const state = Object.assign({}, DEFAULT_STATE);
+
+    let destroyed = false;
+    let loop = null;
+    let pendingReset = true;
+    let readbackInFlight = false;
+    let readbackDirty = true;
+    let lastReadbackMs = 0;
+
+    let telemetryEl = null;
+    let lastTelemetryHtml = "";
+
+    function fmtExp(v) {
+      if (!isFinite(v)) return "NaN";
+      if (v === 0) return "0.0";
+      return v < 1e-3 ? v.toExponential(1) : v.toFixed(4);
+    }
+
+    function updateTelemetry(arr) {
+      if (!telemetryEl || destroyed) return;
+      const maxPen     = arr[0];
+      const unitErr    = arr[1];
+      const activePts  = Math.round(arr[2]);
+      const stickPts   = Math.round(arr[3]);
+      const simTime    = arr[4];
+      const m1Y        = arr[5];
+      const rampSpd    = arr[6];
+      const theorySpd  = arr[7];
+      const totalKE    = arr[8];
+      const bncERatio  = arr[9];
+      const minJRest   = arr[10];
+      const jacDiv     = arr[11] > 0.5;
+      const coneFn     = arr[12];
+      const coneFt     = arr[13];
+      const bncCnt     = Math.round(arr[14]);
+      const rampStk    = arr[15] > 0.5;
+
+      let html = `<span class="demo-telemetry-item">t = <strong>${simTime.toFixed(2)}s</strong></span> `;
+
+      if (state.scenario === 0) {
+        const solverTag = state.solverMode === 0
+          ? (jacDiv
+              ? `<strong style="color:#c93226">${ja ? "PGS 発散停止!" : "PGS DIVERGED!"}</strong>`
+              : `<strong style="color:#0f6e5e">PGS</strong>`)
+          : (jacDiv
+              ? `<strong style="color:#c93226">${ja ? "Jacobi 発散停止!" : "Jacobi DIVERGED!"}</strong>`
+              : `<strong style="color:#c93226">Jacobi</strong>`);
+        const poseTag = state.poseMode === 0
+          ? `<strong style="color:#0f6e5e">Cayley</strong>`
+          : `<strong style="color:#c2650e">${ja ? "線形更新" : "Linear"}</strong>`;
+        const unitCol = unitErr > 1e-4 ? "#c2650e" : "#0f6e5e";
+        html +=
+          `<span class="demo-telemetry-item">${solverTag} / ${poseTag}</span> ` +
+          `<span class="demo-telemetry-item">max(−g) = <strong>${maxPen.toFixed(4)}</strong></span> ` +
+          `<span class="demo-telemetry-item">|M M̃−1| = <strong style="color:${unitCol}">${fmtExp(unitErr)}</strong></span> ` +
+          `<span class="demo-telemetry-item">${ja ? "接触点" : "Contacts"}: <strong>${activePts}</strong> (${stickPts} ${ja ? "固着" : "stick"})</span> ` +
+          `<span class="demo-telemetry-item">top y = <strong>${m1Y.toFixed(3)}</strong></span> ` +
+          `<span class="demo-telemetry-item">KE = <strong>${totalKE.toFixed(2)}</strong></span>`;
+      } else {
+        const tanT = Math.tan(state.rampDeg * Math.PI / 180);
+        const phaseBadge = rampStk
+          ? `<strong style="color:#0f6e5e">${ja ? "STICK (完全固着)" : "STICK (0-drift)"}</strong>`
+          : `<strong style="color:#c2650e">${ja ? "SLIDE (滑り)" : "SLIDE"}</strong>`;
+        const adhCol = minJRest >= -1e-7 ? "#0f6e5e" : "#c93226";
+        html +=
+          `<span class="demo-telemetry-item">tan θ = <strong>${tanT.toFixed(3)}</strong> ${tanT <= state.muS ? "≤" : ">"} μ<sub>s</sub> (${state.muS.toFixed(2)}) → ${phaseBadge}</span> ` +
+          `<span class="demo-telemetry-item">Δs = <strong>${m1Y.toFixed(4)}</strong></span> ` +
+          `<span class="demo-telemetry-item">v = <strong>${rampSpd.toFixed(2)}</strong> (${ja ? "理論" : "th"} ${theorySpd.toFixed(2)})</span> ` +
+          `<span class="demo-telemetry-item">(F<sub>n</sub>, F<sub>t</sub>) = (${coneFn.toFixed(1)}, ${coneFt.toFixed(1)})</span> ` +
+          `<span class="demo-telemetry-item">${ja ? "反発" : "Bounce"} E/E₀ = <strong>${bncERatio.toFixed(3)}</strong> (#${bncCnt})</span> ` +
+          `<span class="demo-telemetry-item" style="color:${adhCol}">min j<sub>n</sub> = <strong>${minJRest.toFixed(2)} ≥ 0</strong></span>`;
+      }
+
+      if (html !== lastTelemetryHtml) {
+        lastTelemetryHtml = html;
+        telemetryEl.innerHTML = html;
+      }
+    }
+
+    function renderFrame(doStep) {
+      if (destroyed) return;
+      const { width, height } = capSize(canvas);
+      const resetFlag = pendingReset ? 1.0 : 0.0;
+      const stepFlag  = (doStep && state.running && !pendingReset) ? 1.0 : 0.0;
+
+      // Pack FrameUniforms (24 floats = 96B)
+      uniformData[0]  = width;
+      uniformData[1]  = height;
+      uniformData[2]  = state.scenario;
+      uniformData[3]  = state.towerPreset;
+      uniformData[4]  = state.solverMode;
+      uniformData[5]  = state.poseMode;
+      uniformData[6]  = state.nSub;
+      uniformData[7]  = state.compliance;
+      uniformData[8]  = state.rampDeg;
+      uniformData[9]  = state.muS;
+      uniformData[10] = state.muK;
+      uniformData[11] = state.restE;
+      uniformData[12] = state.gravG;
+      uniformData[13] = 1.0 / 60.0;
+      uniformData[14] = state.dropOnRamp ? 1.0 : 0.0;
+      uniformData[15] = state.showManifolds ? 1.0 : 0.0;
+      uniformData[16] = state.camYaw;
+      uniformData[17] = state.camPitch;
+      uniformData[18] = state.camDist;
+      uniformData[19] = state.focal;
+      uniformData[20] = resetFlag;
+      uniformData[21] = state.running ? 0.0 : 1.0;
+      uniformData[22] = stepFlag;
+      uniformData[23] = 0.0;
+
+      pendingReset = false;
+      device.queue.writeBuffer(uniformBuf, 0, uniformData);
+
+      const encoder = device.createCommandEncoder();
+      const cpass = encoder.beginComputePass();
+      cpass.setPipeline(computePipeline);
+      cpass.setBindGroup(0, computeBG);
+      cpass.dispatchWorkgroups(1);
+      cpass.end();
+
+      const nowMs = (typeof performance !== "undefined" ? performance.now() : Date.now());
+      const wantReadback = !readbackInFlight && (readbackDirty || (nowMs - lastReadbackMs >= 160));
+      if (wantReadback) {
+        readbackInFlight = true;
+        readbackDirty = false;
+        lastReadbackMs = nowMs;
+        encoder.copyBufferToBuffer(simBuf, 0, readbackBuf, 0, 64);
+      }
+
+      const view = context.getCurrentTexture().createView();
+      const rpass = encoder.beginRenderPass({
+        colorAttachments: [{
+          view,
+          loadOp: "clear",
+          storeOp: "store",
+          clearValue: { r: 0.955, g: 0.949, b: 0.933, a: 1.0 }
+        }]
+      });
+      rpass.setPipeline(renderPipeline);
+      rpass.setBindGroup(0, renderBG0);
+      rpass.setBindGroup(1, renderBG1);
+      rpass.draw(3);
+      rpass.end();
+
+      device.queue.submit([encoder.finish()]);
+
+      if (wantReadback) {
+        readbackBuf.mapAsync(GPUMapMode.READ).then(() => {
+          if (destroyed) {
+            try { readbackBuf.unmap(); } catch (_) {}
+            readbackInFlight = false;
+            return;
+          }
+          const copy = new Float32Array(readbackBuf.getMappedRange().slice(0));
+          readbackBuf.unmap();
+          readbackInFlight = false;
+          updateTelemetry(copy);
+          if (readbackDirty && !state.running && !destroyed) {
+            renderFrame(false);
+          }
+        }).catch(() => {
+          readbackInFlight = false;
+        });
+      }
+    }
+
+    // Header actions
+    actions.innerHTML = "";
+    const pauseBtn = document.createElement("button");
+    pauseBtn.type = "button";
+    pauseBtn.className = "pbtn";
+    pauseBtn.textContent = langPack.demoPause;
+
+    const resetBtn = document.createElement("button");
+    resetBtn.type = "button";
+    resetBtn.className = "pbtn";
+    resetBtn.textContent = langPack.demoReset;
+
+    const stopBtn = document.createElement("button");
+    stopBtn.type = "button";
+    stopBtn.className = "pbtn";
+    stopBtn.textContent = langPack.demoStop;
+
+    actions.appendChild(pauseBtn);
+    actions.appendChild(resetBtn);
+    actions.appendChild(stopBtn);
+
+    // Interactive HUD
+    hud.innerHTML = "";
+    hud.classList.remove("step-hidden");
+    canvas.style.cursor = "grab";
+
+    function triggerReset() {
+      pendingReset = true;
+      readbackDirty = true;
+      renderFrame(false);
+    }
+
+    function addSlider(labelText, min, max, step, initVal, fmtFn, onChange) {
+      const wrap = document.createElement("label");
+      wrap.className = "demo-ctrl";
+      const lbl = document.createElement("span");
+      lbl.className = "demo-ctrl-label";
+      lbl.textContent = labelText;
+      const input = document.createElement("input");
+      input.type = "range";
+      input.className = "demo-range";
+      input.min = String(min);
+      input.max = String(max);
+      input.step = String(step);
+      input.value = String(initVal);
+      const val = document.createElement("span");
+      val.className = "demo-ctrl-val";
+      val.textContent = fmtFn(initVal);
+      input.addEventListener("input", () => {
+        const v = parseFloat(input.value);
+        val.textContent = fmtFn(v);
+        onChange(v);
+      });
+      wrap.appendChild(lbl);
+      wrap.appendChild(input);
+      wrap.appendChild(val);
+      hud.appendChild(wrap);
+      return {
+        wrap,
+        input,
+        set(v) {
+          input.value = String(v);
+          val.textContent = fmtFn(v);
+        }
+      };
+    }
+
+    function addCheck(labelText, initChecked, onChange) {
+      const wrap = document.createElement("label");
+      wrap.className = "demo-ctrl demo-ctrl-check";
+      const chk = document.createElement("input");
+      chk.type = "checkbox";
+      chk.checked = initChecked;
+      chk.addEventListener("change", () => {
+        onChange(chk.checked);
+      });
+      const lbl = document.createElement("span");
+      lbl.textContent = labelText;
+      wrap.appendChild(chk);
+      wrap.appendChild(lbl);
+      hud.appendChild(wrap);
+      return { input: chk, wrap };
+    }
+
+    // 1. Primary 2-Mode Switcher
+    const scenGroup = document.createElement("div");
+    scenGroup.className = "demo-mode-group";
+    const scenLabels = ja
+      ? ["① 剛体スタッキングタワー", "② 斜面摩擦＆片側反発"]
+      : ["1. Rigid Stacking Tower", "2. Inclined Ramp & Bounce"];
+    const scenBtns = scenLabels.map((txt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (idx === state.scenario ? " active" : "");
+      btn.textContent = txt;
+      btn.addEventListener("click", () => {
+        state.scenario = idx;
+        Object.assign(state, SCEN_CAMERAS[idx]);
+        if (idx === 1) {
+          state.solverMode = 0;
+          state.poseMode = 0;
+          state.compliance = 0.0;
+          state.nSub = 8;
+        }
+        syncControls();
+        triggerReset();
+      });
+      scenGroup.appendChild(btn);
+      return btn;
+    });
+    hud.appendChild(scenGroup);
+
+    // 2. Mode 0: Solver Switcher (Sequential PGS vs. Parallel Jacobi)
+    const solverGroup = document.createElement("div");
+    solverGroup.className = "demo-mode-group";
+    const solverLabels = ja
+      ? ["逐次 PGS", "並列 Jacobi"]
+      : ["Sequential PGS", "Parallel Jacobi"];
+    const solverBtns = solverLabels.map((txt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (idx === state.solverMode ? " active" : "");
+      btn.textContent = txt;
+      btn.addEventListener("click", () => {
+        state.solverMode = idx;
+        syncControls();
+        triggerReset();
+      });
+      solverGroup.appendChild(btn);
+      return btn;
+    });
+    hud.appendChild(solverGroup);
+
+    // 3. Mode 0: Pose Update Switcher (Rational Cayley vs. Naive Linear)
+    const poseGroup = document.createElement("div");
+    poseGroup.className = "demo-mode-group";
+    const poseLabels = ja
+      ? ["有理 Cayley", "素朴線形更新"]
+      : ["Rational Cayley", "Naive Linear"];
+    const poseBtns = poseLabels.map((txt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (idx === state.poseMode ? " active" : "");
+      btn.textContent = txt;
+      btn.addEventListener("click", () => {
+        state.poseMode = idx;
+        syncControls();
+        triggerReset();
+      });
+      poseGroup.appendChild(btn);
+      return btn;
+    });
+    hud.appendChild(poseGroup);
+
+    // 4. Mode 0 Sliders
+    const alphaSlider = addSlider(
+      ja ? "コンプライアンス α" : "Compliance α",
+      0.000, 0.024, 0.001, state.compliance,
+      (v) => Number(v).toFixed(3),
+      (v) => { state.compliance = v; readbackDirty = true; syncControls(); }
+    );
+    const subSlider = addSlider(
+      ja ? "サブステップ N_sub" : "Substeps N_sub",
+      1, 16, 1, state.nSub,
+      (v) => String(Math.round(v)),
+      (v) => { state.nSub = Math.round(v); readbackDirty = true; syncControls(); }
+    );
+
+    // 5. Mode 1 Sliders
+    const rampSlider = addSlider(
+      ja ? "斜面角 θ" : "Ramp θ",
+      0, 50, 1, state.rampDeg,
+      (v) => `${Math.round(v)}° (tan ${Math.tan(v * Math.PI / 180).toFixed(2)})`,
+      (v) => { state.rampDeg = Math.round(v); syncControls(); triggerReset(); }
+    );
+    const muSSlider = addSlider(
+      ja ? "静摩擦 μ_s" : "Static μ_s",
+      0.00, 1.20, 0.02, state.muS,
+      (v) => Number(v).toFixed(2),
+      (v) => { state.muS = v; readbackDirty = true; syncControls(); }
+    );
+    const muKSlider = addSlider(
+      ja ? "動摩擦 μ_k" : "Kinetic μ_k",
+      0.00, 1.20, 0.02, state.muK,
+      (v) => Number(v).toFixed(2),
+      (v) => { state.muK = v; readbackDirty = true; syncControls(); }
+    );
+    const restSlider = addSlider(
+      ja ? "反発係数 e" : "Restitution e",
+      0.00, 1.00, 0.05, state.restE,
+      (v) => Number(v).toFixed(2),
+      (v) => { state.restE = v; readbackDirty = true; syncControls(); }
+    );
+
+    // 6. Checkboxes
+    const dropCtrl = addCheck(ja ? "斜面上落下" : "Drop on Ramp", state.dropOnRamp, (v) => {
+      state.dropOnRamp = v;
+      syncControls();
+      triggerReset();
+    });
+    const mfCtrl = addCheck(ja ? "4点多様体表示" : "4-Pt Manifolds", state.showManifolds, (v) => {
+      state.showManifolds = v;
+      if (!state.running) renderFrame(false);
+    });
+
+    // 7. Contextual Pedagogical Presets
+    const presetTower = document.createElement("div");
+    presetTower.className = "demo-mode-group";
+    const presetRamp = document.createElement("div");
+    presetRamp.className = "demo-mode-group";
+
+    function addPreset(container, labelText, applyFn) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn";
+      btn.textContent = labelText;
+      btn.addEventListener("click", () => {
+        applyFn();
+        syncControls();
+        triggerReset();
+      });
+      container.appendChild(btn);
+      return btn;
+    }
+
+    const pBtnStack = addPreset(presetTower, ja ? "5段タワー (PGS+Cayley)" : "5-Box Stack (PGS)", () => {
+      state.towerPreset = 0; state.solverMode = 0; state.poseMode = 0;
+      state.nSub = 8; state.compliance = 0.000;
+      Object.assign(state, SCEN_CAMERAS[0]);
+    });
+    const pBtn131 = addPreset(presetTower, ja ? "1×3×1 Jacobi 反例" : "1×3×1 Jacobi Cycle", () => {
+      state.towerPreset = 1; state.solverMode = 1; state.poseMode = 0;
+      state.nSub = 4; state.compliance = 0.000;
+      state.camYaw = 0.36; state.camPitch = -0.18; state.camDist = 5.60;
+    });
+    const pBtnLin = addPreset(presetTower, ja ? "線形更新歪み (Linear)" : "Linear Distortion", () => {
+      state.towerPreset = 2; state.solverMode = 0; state.poseMode = 1;
+      state.nSub = 4; state.compliance = 0.000;
+      Object.assign(state, SCEN_CAMERAS[0]);
+    });
+    const pBtnSoft = addPreset(presetTower, ja ? "柔軟スタック (α=0.012)" : "Soft Stack (α=0.012)", () => {
+      state.towerPreset = 0; state.solverMode = 0; state.poseMode = 0;
+      state.nSub = 8; state.compliance = 0.012;
+      Object.assign(state, SCEN_CAMERAS[0]);
+    });
+
+    const pBtnRampStick = addPreset(presetRamp, ja ? "斜面固着 (tan θ ≤ μ_s)" : "Ramp STICK (tan θ ≤ μ_s)", () => {
+      state.rampDeg = 24; state.muS = 0.50; state.muK = 0.40; state.restE = 0.75; state.dropOnRamp = false;
+    });
+    const pBtnRampSlide = addPreset(presetRamp, ja ? "斜面滑り (tan θ > μ_s)" : "Ramp SLIDE (tan θ > μ_s)", () => {
+      state.rampDeg = 31; state.muS = 0.50; state.muK = 0.40; state.restE = 0.75; state.dropOnRamp = false;
+    });
+    const pBtnRampElast = addPreset(presetRamp, ja ? "完全弾性反発 (e=1.0)" : "Elastic Bounce (e=1.0)", () => {
+      state.rampDeg = 24; state.muS = 0.50; state.muK = 0.40; state.restE = 1.00; state.dropOnRamp = false;
+    });
+    const pBtnRampDrop = addPreset(presetRamp, ja ? "斜面上落下 (e=0.0)" : "Drop on Ramp (e=0.0)", () => {
+      state.rampDeg = 31; state.muS = 0.50; state.muK = 0.40; state.restE = 0.00; state.dropOnRamp = true;
+    });
+
+    hud.appendChild(presetTower);
+    hud.appendChild(presetRamp);
+
+    // 8. Context-Sensitive Legend Bar
+    const legendBar = document.createElement("div");
+    legendBar.className = "demo-legend";
+    hud.appendChild(legendBar);
+
+    // 9. Live GPU Readback Telemetry Bar
+    telemetryEl = document.createElement("div");
+    telemetryEl.className = "demo-telemetry";
+    telemetryEl.textContent = ja ? "GPU 接触物理計測読込中…" : "Reading GPU contact physics telemetry…";
+    hud.appendChild(telemetryEl);
+
+    function syncControls() {
+      const m = state.scenario;
+      const near = (a, b) => Math.abs(a - b) < 1e-6;
+      scenBtns.forEach((b, i) => b.classList.toggle("active", i === m));
+      solverBtns.forEach((b, i) => b.classList.toggle("active", i === state.solverMode));
+      poseBtns.forEach((b, i) => b.classList.toggle("active", i === state.poseMode));
+      pBtnStack.classList.toggle("active", m === 0 && state.towerPreset === 0 && state.solverMode === 0 && state.poseMode === 0 && near(state.compliance, 0));
+      pBtn131.classList.toggle("active", m === 0 && state.towerPreset === 1 && state.solverMode === 1 && state.poseMode === 0);
+      pBtnLin.classList.toggle("active", m === 0 && state.towerPreset === 2 && state.poseMode === 1);
+      pBtnSoft.classList.toggle("active", m === 0 && state.towerPreset === 0 && state.solverMode === 0 && state.poseMode === 0 && near(state.compliance, 0.012));
+
+      pBtnRampStick.classList.toggle("active", m === 1 && state.rampDeg === 24 && near(state.muS, 0.50) && near(state.muK, 0.40) && near(state.restE, 0.75) && !state.dropOnRamp);
+      pBtnRampSlide.classList.toggle("active", m === 1 && state.rampDeg === 31 && near(state.muS, 0.50) && near(state.muK, 0.40) && near(state.restE, 0.75) && !state.dropOnRamp);
+      pBtnRampElast.classList.toggle("active", m === 1 && state.rampDeg === 24 && near(state.muS, 0.50) && near(state.muK, 0.40) && near(state.restE, 1.00) && !state.dropOnRamp);
+      pBtnRampDrop.classList.toggle("active",  m === 1 && state.rampDeg === 31 && near(state.muS, 0.50) && near(state.muK, 0.40) && near(state.restE, 0.00) && state.dropOnRamp);
+
+      alphaSlider.set(state.compliance);
+      subSlider.set(state.nSub);
+      rampSlider.set(state.rampDeg);
+      muSSlider.set(state.muS);
+      muKSlider.set(state.muK);
+      restSlider.set(state.restE);
+      dropCtrl.input.checked = state.dropOnRamp;
+      mfCtrl.input.checked   = state.showManifolds;
+
+      solverGroup.style.display       = m === 0 ? "" : "none";
+      poseGroup.style.display         = m === 0 ? "" : "none";
+      alphaSlider.wrap.style.display  = m === 0 ? "" : "none";
+      subSlider.wrap.style.display    = m === 0 ? "" : "none";
+      presetTower.style.display       = m === 0 ? "" : "none";
+
+      rampSlider.wrap.style.display   = m === 1 ? "" : "none";
+      muSSlider.wrap.style.display    = m === 1 ? "" : "none";
+      muKSlider.wrap.style.display    = m === 1 ? "" : "none";
+      restSlider.wrap.style.display   = m === 1 ? "" : "none";
+      dropCtrl.wrap.style.display     = m === 1 ? "" : "none";
+      presetRamp.style.display        = m === 1 ? "" : "none";
+
+      if (m === 0) {
+        legendBar.innerHTML =
+          `<span class="demo-legend-item"><span class="demo-swatch" style="color:#14b880"></span>${ja ? "緑点=固着 (STICK)" : "Emerald=STICK"}</span> ` +
+          `<span class="demo-legend-item"><span class="demo-swatch" style="color:#e6801e"></span>${ja ? "橙点=滑り (SLIDE)" : "Amber=SLIDE"}</span> ` +
+          `<span class="demo-legend-item">${ja ? "右上: 最大貫通 / 中段: log₁₀|M M̃−1| / 下段: 接触点数(橙)＆運動E(青)" : "Top: Max Pen / Mid: log₁₀|M M̃−1| / Bot: Contacts(amber) & KE(blue)"}</span>`;
+      } else {
+        legendBar.innerHTML =
+          `<span class="demo-legend-item"><span class="demo-swatch" style="color:#0f8c66"></span>${ja ? "右上: 摩擦円錐 (緑=μ_s, 橙破線=μ_k)" : "Top: Friction Cone (teal=μ_s, amber=μ_k)"}</span> ` +
+          `<span class="demo-legend-item"><span class="demo-swatch" style="color:#0f7d6e"></span>${ja ? "中段: 斜面速度 vs 理論 a·t" : "Mid: Ramp v vs Theory a·t"}</span> ` +
+          `<span class="demo-legend-item"><span class="demo-swatch" style="color:#2e61b8"></span>${ja ? "下段: 反発 E/E₀ (青)＆高さ (橙)" : "Bot: Bounce E/E₀ (blue) & Height (amber)"}</span>`;
+      }
+    }
+    syncControls();
+
+    // Pointer interaction: pure PGA camera orbit drag
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    function onPointerDown(ev) {
+      ev.preventDefault();
+      dragging = true;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      canvas.style.cursor = "grabbing";
+      if (canvas.setPointerCapture) {
+        try { canvas.setPointerCapture(ev.pointerId); } catch (_) {}
+      }
+    }
+    function onPointerMove(ev) {
+      if (!dragging) return;
+      const dx = ev.clientX - lastX;
+      const dy = ev.clientY - lastY;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      state.camYaw -= dx * 0.008;
+      if (state.camYaw > YAW_WRAP) state.camYaw -= 2 * YAW_WRAP;
+      if (state.camYaw < -YAW_WRAP) state.camYaw += 2 * YAW_WRAP;
+      state.camPitch = Math.max(-1.20, Math.min(-0.04, state.camPitch - dy * 0.007));
+      if (!state.running) renderFrame(false);
+    }
+    function onPointerUp(ev) {
+      if (!dragging) return;
+      dragging = false;
+      canvas.style.cursor = "grab";
+      if (canvas.releasePointerCapture) {
+        try { canvas.releasePointerCapture(ev.pointerId); } catch (_) {}
+      }
+    }
+    canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("pointermove", onPointerMove);
+    canvas.addEventListener("pointerup", onPointerUp);
+    canvas.addEventListener("pointercancel", onPointerUp);
+
+    loop = makeLoop(() => {
+      renderFrame(true);
+    });
+
+    pauseBtn.addEventListener("click", () => {
+      state.running = !state.running;
+      if (state.running) {
+        pauseBtn.textContent = langPack.demoPause;
+        loop.start();
+      } else {
+        pauseBtn.textContent = langPack.demoResume;
+        loop.pause();
+        renderFrame(false);
+      }
+    });
+
+    resetBtn.addEventListener("click", () => {
+      const keepScen = state.scenario;
+      Object.assign(state, DEFAULT_STATE);
+      state.scenario = keepScen;
+      Object.assign(state, SCEN_CAMERAS[keepScen]);
+      pauseBtn.textContent = langPack.demoPause;
+      syncControls();
+      triggerReset();
+      loop.start();
+    });
+
+    stopBtn.addEventListener("click", () => {
+      stopToPreview();
+    });
+
+    let ro = null;
+    if (typeof global.ResizeObserver === "function") {
+      ro = new global.ResizeObserver(() => {
+        if (!destroyed) renderFrame(false);
+      });
+      ro.observe(canvas);
+    }
+
+    renderFrame(false);
+    loop.start();
+
+    return {
+      destroy() {
+        destroyed = true;
+        loop.destroy();
+        canvas.removeEventListener("pointerdown", onPointerDown);
+        canvas.removeEventListener("pointermove", onPointerMove);
+        canvas.removeEventListener("pointerup", onPointerUp);
+        canvas.removeEventListener("pointercancel", onPointerUp);
+        if (ro) {
+          ro.disconnect();
+          ro = null;
+        }
+        try { uniformBuf.destroy(); } catch (_) {}
+        try { simBuf.destroy(); } catch (_) {}
+        try { readbackBuf.destroy(); } catch (_) {}
+      }
+    };
+  });
+
   global.Pfr3dDemoHost = {
     ABI,
     isWebGPUAvailable,

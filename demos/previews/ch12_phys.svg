@@ -1,0 +1,216 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-label="DEMO.Ch12Phys Nonsmooth Contact, XPBD and the Friction Cone Preview">
+  <defs>
+    <clipPath id="ch12-p1"><rect x="28" y="76" width="554" height="314" rx="6"/></clipPath>
+    <clipPath id="ch12-p2"><rect x="598" y="76" width="334" height="150" rx="6"/></clipPath>
+    <clipPath id="ch12-p3"><rect x="598" y="240" width="334" height="150" rx="6"/></clipPath>
+  </defs>
+
+  <!-- Background & Header -->
+  <rect width="960" height="540" fill="#f6f4ee"/>
+  <text x="28" y="36" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#176b5e">DEMO.Ch12Phys</text>
+  <text x="152" y="36" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif" font-size="15.5" font-weight="700" fill="#1d2024">Nonsmooth Contact, XPBD &amp; the Friction Cone</text>
+  <text x="28" y="57" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif" font-size="11.5" fill="#5c626b">4-Phase PGA Contact Solver (ZERO 4&#x00D7;4 matrices) &#x2014; OBB SAT + @PGA.Clip 4-Pt Manifolds, PGS vs. Jacobi &amp; Coulomb Cone</text>
+
+  <!-- ========================================================= -->
+  <!-- Panel 1 (Main Left): 5-Box PGA Stacking Tower + Ramp Schematic -->
+  <!-- ========================================================= -->
+  <rect x="28" y="76" width="554" height="314" rx="6" fill="#faf8f3" stroke="#cbc5b7" stroke-width="1.2"/>
+  <g clip-path="url(#ch12-p1)">
+    <text x="42" y="97" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#176b5e">5-Box PGA Stack (PGS + Cayley, 4-Pt Manifolds) &amp; Ramp Stick/Slide</text>
+    <!-- Subtle studio floor ellipse under 5-box tower -->
+    <ellipse cx="204" cy="342" rx="118" ry="24" fill="#e7e2d5" stroke="#cbc5b7" stroke-width="1"/>
+    <polygon points="181.14,349.73 257.99,349.99 256.64,302.91 181.77,298.93" fill="#2b7089" fill-opacity="0.82"/>
+    <polygon points="221.57,350.41 257.99,349.99 256.64,302.91 221.20,310.00" fill="#2b7089" fill-opacity="0.60"/>
+    <polygon points="155.28,307.10 221.20,310.00 256.64,302.91 181.77,298.93" fill="#f5f1e6" fill-opacity="0.78"/>
+    <line x1="154.12" y1="350.22" x2="221.57" y2="350.41" stroke="#184152" stroke-width="1.25"/>
+    <line x1="221.57" y1="350.41" x2="221.20" y2="310.00" stroke="#184152" stroke-width="1.25"/>
+    <line x1="221.20" y1="310.00" x2="155.28" y2="307.10" stroke="#184152" stroke-width="1.25"/>
+    <line x1="155.28" y1="307.10" x2="154.12" y2="350.22" stroke="#184152" stroke-width="1.25"/>
+    <line x1="181.14" y1="349.73" x2="257.99" y2="349.99" stroke="#184152" stroke-width="1.25"/>
+    <line x1="257.99" y1="349.99" x2="256.64" y2="302.91" stroke="#184152" stroke-width="1.25"/>
+    <line x1="256.64" y1="302.91" x2="181.77" y2="298.93" stroke="#184152" stroke-width="1.25"/>
+    <line x1="181.77" y1="298.93" x2="181.14" y2="349.73" stroke="#184152" stroke-width="1.25"/>
+    <line x1="154.12" y1="350.22" x2="181.14" y2="349.73" stroke="#184152" stroke-width="1.25"/>
+    <line x1="221.57" y1="350.41" x2="257.99" y2="349.99" stroke="#184152" stroke-width="1.25"/>
+    <line x1="155.28" y1="307.10" x2="181.77" y2="298.93" stroke="#184152" stroke-width="1.25"/>
+    <line x1="221.20" y1="310.00" x2="256.64" y2="302.91" stroke="#184152" stroke-width="1.25"/>
+    <polygon points="191.41,298.99 261.49,303.66 260.10,259.52 191.75,250.89" fill="#1f8a75" fill-opacity="0.82"/>
+    <polygon points="220.45,310.27 261.49,303.66 260.10,259.52 220.12,271.81" fill="#1f8a75" fill-opacity="0.60"/>
+    <polygon points="158.32,265.38 220.12,271.81 260.10,259.52 191.75,250.89" fill="#f5f1e6" fill-opacity="0.78"/>
+    <line x1="157.25" y1="306.81" x2="220.45" y2="310.27" stroke="#115447" stroke-width="1.25"/>
+    <line x1="220.45" y1="310.27" x2="220.12" y2="271.81" stroke="#115447" stroke-width="1.25"/>
+    <line x1="220.12" y1="271.81" x2="158.32" y2="265.38" stroke="#115447" stroke-width="1.25"/>
+    <line x1="158.32" y1="265.38" x2="157.25" y2="306.81" stroke="#115447" stroke-width="1.25"/>
+    <line x1="191.41" y1="298.99" x2="261.49" y2="303.66" stroke="#115447" stroke-width="1.25"/>
+    <line x1="261.49" y1="303.66" x2="260.10" y2="259.52" stroke="#115447" stroke-width="1.25"/>
+    <line x1="260.10" y1="259.52" x2="191.75" y2="250.89" stroke="#115447" stroke-width="1.25"/>
+    <line x1="191.75" y1="250.89" x2="191.41" y2="298.99" stroke="#115447" stroke-width="1.25"/>
+    <line x1="157.25" y1="306.81" x2="191.41" y2="298.99" stroke="#115447" stroke-width="1.25"/>
+    <line x1="220.45" y1="310.27" x2="261.49" y2="303.66" stroke="#115447" stroke-width="1.25"/>
+    <line x1="158.32" y1="265.38" x2="191.75" y2="250.89" stroke="#115447" stroke-width="1.25"/>
+    <line x1="220.12" y1="271.81" x2="260.10" y2="259.52" stroke="#115447" stroke-width="1.25"/>
+    <polygon points="175.84,250.94 251.84,257.16 250.69,214.10 176.57,205.33" fill="#c78a38" fill-opacity="0.82"/>
+    <polygon points="221.84,270.86 251.84,257.16 250.69,214.10 221.48,233.58" fill="#c78a38" fill-opacity="0.60"/>
+    <polygon points="156.77,227.15 221.48,233.58 250.69,214.10 176.57,205.33" fill="#f5f1e6" fill-opacity="0.78"/>
+    <line x1="155.70" y1="266.34" x2="221.84" y2="270.86" stroke="#784e18" stroke-width="1.25"/>
+    <line x1="221.84" y1="270.86" x2="221.48" y2="233.58" stroke="#784e18" stroke-width="1.25"/>
+    <line x1="221.48" y1="233.58" x2="156.77" y2="227.15" stroke="#784e18" stroke-width="1.25"/>
+    <line x1="156.77" y1="227.15" x2="155.70" y2="266.34" stroke="#784e18" stroke-width="1.25"/>
+    <line x1="175.84" y1="250.94" x2="251.84" y2="257.16" stroke="#784e18" stroke-width="1.25"/>
+    <line x1="251.84" y1="257.16" x2="250.69" y2="214.10" stroke="#784e18" stroke-width="1.25"/>
+    <line x1="250.69" y1="214.10" x2="176.57" y2="205.33" stroke="#784e18" stroke-width="1.25"/>
+    <line x1="176.57" y1="205.33" x2="175.84" y2="250.94" stroke="#784e18" stroke-width="1.25"/>
+    <line x1="155.70" y1="266.34" x2="175.84" y2="250.94" stroke="#784e18" stroke-width="1.25"/>
+    <line x1="221.84" y1="270.86" x2="251.84" y2="257.16" stroke="#784e18" stroke-width="1.25"/>
+    <line x1="156.77" y1="227.15" x2="176.57" y2="205.33" stroke="#784e18" stroke-width="1.25"/>
+    <line x1="221.48" y1="233.58" x2="250.69" y2="214.10" stroke="#784e18" stroke-width="1.25"/>
+    <polygon points="192.21,205.02 258.13,217.65 256.89,177.57 192.51,161.61" fill="#3d6bb3" fill-opacity="0.82"/>
+    <polygon points="218.18,234.89 258.13,217.65 256.89,177.57 217.90,199.49" fill="#3d6bb3" fill-opacity="0.60"/>
+    <polygon points="159.14,187.41 217.90,199.49 256.89,177.57 192.51,161.61" fill="#f5f1e6" fill-opacity="0.78"/>
+    <line x1="158.14" y1="225.40" x2="218.18" y2="234.89" stroke="#23406e" stroke-width="1.25"/>
+    <line x1="218.18" y1="234.89" x2="217.90" y2="199.49" stroke="#23406e" stroke-width="1.25"/>
+    <line x1="217.90" y1="199.49" x2="159.14" y2="187.41" stroke="#23406e" stroke-width="1.25"/>
+    <line x1="159.14" y1="187.41" x2="158.14" y2="225.40" stroke="#23406e" stroke-width="1.25"/>
+    <line x1="192.21" y1="205.02" x2="258.13" y2="217.65" stroke="#23406e" stroke-width="1.25"/>
+    <line x1="258.13" y1="217.65" x2="256.89" y2="177.57" stroke="#23406e" stroke-width="1.25"/>
+    <line x1="256.89" y1="177.57" x2="192.51" y2="161.61" stroke="#23406e" stroke-width="1.25"/>
+    <line x1="192.51" y1="161.61" x2="192.21" y2="205.02" stroke="#23406e" stroke-width="1.25"/>
+    <line x1="158.14" y1="225.40" x2="192.21" y2="205.02" stroke="#23406e" stroke-width="1.25"/>
+    <line x1="218.18" y1="234.89" x2="258.13" y2="217.65" stroke="#23406e" stroke-width="1.25"/>
+    <line x1="159.14" y1="187.41" x2="192.51" y2="161.61" stroke="#23406e" stroke-width="1.25"/>
+    <line x1="217.90" y1="199.49" x2="256.89" y2="177.57" stroke="#23406e" stroke-width="1.25"/>
+    <polygon points="176.35,162.04 249.06,172.82 248.03,133.64 177.03,120.84" fill="#bd5742" fill-opacity="0.82"/>
+    <polygon points="221.26,197.69 249.06,172.82 248.03,133.64 220.93,163.33" fill="#bd5742" fill-opacity="0.60"/>
+    <polygon points="158.68,153.84 220.93,163.33 248.03,133.64 177.03,120.84" fill="#f5f1e6" fill-opacity="0.78"/>
+    <line x1="157.71" y1="189.76" x2="221.26" y2="197.69" stroke="#732e21" stroke-width="1.25"/>
+    <line x1="221.26" y1="197.69" x2="220.93" y2="163.33" stroke="#732e21" stroke-width="1.25"/>
+    <line x1="220.93" y1="163.33" x2="158.68" y2="153.84" stroke="#732e21" stroke-width="1.25"/>
+    <line x1="158.68" y1="153.84" x2="157.71" y2="189.76" stroke="#732e21" stroke-width="1.25"/>
+    <line x1="176.35" y1="162.04" x2="249.06" y2="172.82" stroke="#732e21" stroke-width="1.25"/>
+    <line x1="249.06" y1="172.82" x2="248.03" y2="133.64" stroke="#732e21" stroke-width="1.25"/>
+    <line x1="248.03" y1="133.64" x2="177.03" y2="120.84" stroke="#732e21" stroke-width="1.25"/>
+    <line x1="177.03" y1="120.84" x2="176.35" y2="162.04" stroke="#732e21" stroke-width="1.25"/>
+    <line x1="157.71" y1="189.76" x2="176.35" y2="162.04" stroke="#732e21" stroke-width="1.25"/>
+    <line x1="221.26" y1="197.69" x2="249.06" y2="172.82" stroke="#732e21" stroke-width="1.25"/>
+    <line x1="158.68" y1="153.84" x2="177.03" y2="120.84" stroke="#732e21" stroke-width="1.25"/>
+    <line x1="220.93" y1="163.33" x2="248.03" y2="133.64" stroke="#732e21" stroke-width="1.25"/>
+    <line x1="181.14" y1="349.73" x2="181.38" y2="330.35" stroke="#df7c1c" stroke-width="1.4" opacity="0.85"/>
+    <circle cx="181.14" cy="349.73" r="3.1" fill="#df7c1c" stroke="#ffffff" stroke-width="0.9"/>
+    <line x1="221.57" y1="350.41" x2="221.43" y2="335.05" stroke="#df7c1c" stroke-width="1.4" opacity="0.85"/>
+    <circle cx="221.57" cy="350.41" r="3.1" fill="#df7c1c" stroke="#ffffff" stroke-width="0.9"/>
+    <line x1="257.99" y1="349.99" x2="257.47" y2="332.05" stroke="#df7c1c" stroke-width="1.4" opacity="0.85"/>
+    <circle cx="257.99" cy="349.99" r="3.1" fill="#df7c1c" stroke="#ffffff" stroke-width="0.9"/>
+    <line x1="189.67" y1="299.39" x2="189.81" y2="281.18" stroke="#12a67a" stroke-width="1.4" opacity="0.85"/>
+    <circle cx="189.67" cy="299.39" r="3.1" fill="#12a67a" stroke="#ffffff" stroke-width="0.9"/>
+    <line x1="221.21" y1="309.99" x2="221.07" y2="295.29" stroke="#12a67a" stroke-width="1.4" opacity="0.85"/>
+    <circle cx="221.21" cy="309.99" r="3.1" fill="#12a67a" stroke="#ffffff" stroke-width="0.9"/>
+    <line x1="157.25" y1="306.81" x2="157.66" y2="291.05" stroke="#12a67a" stroke-width="1.4" opacity="0.85"/>
+    <circle cx="157.25" cy="306.81" r="3.1" fill="#12a67a" stroke="#ffffff" stroke-width="0.9"/>
+    <line x1="255.13" y1="303.24" x2="254.66" y2="286.30" stroke="#12a67a" stroke-width="1.4" opacity="0.85"/>
+    <circle cx="255.13" cy="303.24" r="3.1" fill="#12a67a" stroke="#ffffff" stroke-width="0.9"/>
+    <line x1="189.16" y1="252.01" x2="189.01" y2="269.56" stroke="#12a67a" stroke-width="1.4" opacity="0.85"/>
+    <circle cx="189.16" cy="252.01" r="3.1" fill="#12a67a" stroke="#ffffff" stroke-width="0.9"/>
+    <line x1="221.84" y1="270.86" x2="221.98" y2="285.25" stroke="#12a67a" stroke-width="1.4" opacity="0.85"/>
+    <circle cx="221.84" cy="270.86" r="3.1" fill="#12a67a" stroke="#ffffff" stroke-width="0.9"/>
+    <line x1="158.32" y1="265.38" x2="157.93" y2="280.69" stroke="#12a67a" stroke-width="1.4" opacity="0.85"/>
+    <circle cx="158.32" cy="265.38" r="3.1" fill="#12a67a" stroke="#ffffff" stroke-width="0.9"/>
+    <line x1="249.54" y1="258.19" x2="249.96" y2="274.71" stroke="#12a67a" stroke-width="1.4" opacity="0.85"/>
+    <circle cx="249.54" cy="258.19" r="3.1" fill="#12a67a" stroke="#ffffff" stroke-width="0.9"/>
+    <line x1="189.18" y1="206.83" x2="189.33" y2="190.48" stroke="#12a67a" stroke-width="1.4" opacity="0.85"/>
+    <circle cx="189.18" cy="206.83" r="3.1" fill="#12a67a" stroke="#ffffff" stroke-width="0.9"/>
+    <line x1="221.27" y1="233.56" x2="221.14" y2="219.97" stroke="#12a67a" stroke-width="1.4" opacity="0.85"/>
+    <circle cx="221.27" cy="233.56" r="3.1" fill="#12a67a" stroke="#ffffff" stroke-width="0.9"/>
+    <line x1="158.34" y1="225.43" x2="158.72" y2="210.99" stroke="#12a67a" stroke-width="1.4" opacity="0.85"/>
+    <circle cx="158.34" cy="225.43" r="3.1" fill="#12a67a" stroke="#ffffff" stroke-width="0.9"/>
+    <line x1="248.23" y1="215.75" x2="247.85" y2="200.31" stroke="#12a67a" stroke-width="1.4" opacity="0.85"/>
+    <circle cx="248.23" cy="215.75" r="3.1" fill="#12a67a" stroke="#ffffff" stroke-width="0.9"/>
+    <line x1="189.42" y1="164.00" x2="189.28" y2="179.84" stroke="#df7c1c" stroke-width="1.4" opacity="0.85"/>
+    <circle cx="189.42" cy="164.00" r="3.1" fill="#df7c1c" stroke="#ffffff" stroke-width="0.9"/>
+    <line x1="221.10" y1="197.69" x2="221.23" y2="210.94" stroke="#df7c1c" stroke-width="1.4" opacity="0.85"/>
+    <circle cx="221.10" cy="197.69" r="3.1" fill="#df7c1c" stroke="#ffffff" stroke-width="0.9"/>
+    <line x1="159.30" y1="187.44" x2="158.93" y2="201.49" stroke="#df7c1c" stroke-width="1.4" opacity="0.85"/>
+    <circle cx="159.30" cy="187.44" r="3.1" fill="#df7c1c" stroke="#ffffff" stroke-width="0.9"/>
+    <line x1="246.63" y1="175.03" x2="247.01" y2="190.03" stroke="#df7c1c" stroke-width="1.4" opacity="0.85"/>
+    <circle cx="246.63" cy="175.03" r="3.1" fill="#df7c1c" stroke="#ffffff" stroke-width="0.9"/>
+    <text x="42" y="378" font-family="ui-monospace, Menlo, monospace" font-size="8.7" fill="#0f7d6e">top y=2.880  |M M&#x0303;&#x2212;1|=1.5e-14  active=20 (12 stick)</text>
+    <!-- Vertical divider inside Panel 1 -->
+    <line x1="346" y1="108" x2="346" y2="364" stroke="#e2ddd2" stroke-width="1" stroke-dasharray="4 3"/>
+    <!-- Inclined Ramp Stick vs. Slide diagram (right side of Panel 1) -->
+    <text x="360" y="122" font-family="ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#242930">Inclined Ramp (@PHY.FrictionLaws(2))</text>
+    <!-- Ramp triangle & surface -->
+    <polygon points="368,286 558,286 368,196" fill="#e6e0d2" stroke="#a8a193" stroke-width="1.3"/>
+    <line x1="364" y1="286" x2="566" y2="286" stroke="#7d786e" stroke-width="1.5"/>
+    <!-- Seated block on ramp -->
+    <g transform="translate(446,233) rotate(25.3)">
+      <rect x="-24" y="-30" width="48" height="30" rx="2" fill="#1f8a75" fill-opacity="0.88" stroke="#115447" stroke-width="1.4"/>
+      <!-- Normal & Tangent force arrows -->
+      <line x1="0" y1="-15" x2="0" y2="-54" stroke="#12a67a" stroke-width="2"/>
+      <line x1="0" y1="-15" x2="-42" y2="-15" stroke="#d97714" stroke-width="2"/>
+      <circle cx="-18" cy="0" r="3.2" fill="#12a67a" stroke="#ffffff" stroke-width="0.9"/>
+      <circle cx="18"  cy="0" r="3.2" fill="#12a67a" stroke="#ffffff" stroke-width="0.9"/>
+    </g>
+    <text x="460" y="164" font-family="ui-monospace, Menlo, monospace" font-size="8.8" fill="#12a67a">f_n</text>
+    <text x="380" y="196" font-family="ui-monospace, Menlo, monospace" font-size="8.8" fill="#c2650e">f_t &#x2264; &#x03BC;_s f_n</text>
+    <text x="508" y="279" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#4b5058">&#x03B8;</text>
+    <!-- Live Haskell verification readouts -->
+    <rect x="356" y="300" width="218" height="64" rx="4" fill="#f3f8f6" stroke="#c8ddd6" stroke-width="1"/>
+    <text x="364" y="318" font-family="ui-monospace, Menlo, monospace" font-size="8.1" font-weight="700" fill="#0f7d6e">STICK (tan&#x03B8;=0.45 &#x2264; 0.50): drift=2.5e-6</text>
+    <text x="364" y="337" font-family="ui-monospace, Menlo, monospace" font-size="8.1" font-weight="700" fill="#b85d0a">SLIDE (tan&#x03B8;=0.60 &gt; 0.50): v=0.843 m/s</text>
+    <text x="364" y="354" font-family="ui-monospace, Menlo, monospace" font-size="7.9" fill="#4f5660">theory g(sin&#x03B8;&#x2212;&#x03BC;_k cos&#x03B8;)t = 0.841 m/s</text>
+  </g>
+
+  <!-- ========================================================= -->
+  <!-- Panel 2 (Top-Right): PGS vs. Jacobi 2-Cycle (1x3x1 Block) -->
+  <!-- ========================================================= -->
+  <rect x="598" y="76" width="334" height="150" rx="6" fill="#f3f8f6" stroke="#cbc5b7" stroke-width="1.2"/>
+  <g clip-path="url(#ch12-p2)">
+    <text x="610" y="95" font-family="ui-monospace, Menlo, monospace" font-size="9.4" font-weight="700" fill="#176b5e">PGS vs. Jacobi on 1&#x00D7;3&#x00D7;1 Block (@PHY.PGSConv)</text>
+    <line x1="636.00" y1="125.61" x2="914.00" y2="125.61" stroke="#e7ccc8" stroke-width="1" stroke-dasharray="3 3"/>
+    <line x1="636.00" y1="171.44" x2="914.00" y2="171.44" stroke="#6c7078" stroke-width="1.2" stroke-dasharray="5 3"/>
+    <line x1="636.00" y1="114.00" x2="636.00" y2="202.00" stroke="#8e887d" stroke-width="1.1"/>
+    <line x1="636.00" y1="202.00" x2="914.00" y2="202.00" stroke="#8e887d" stroke-width="1.1"/>
+    <polyline points="636.00,202.00 659.17,125.61 682.33,202.00 705.50,125.61 728.67,202.00 751.83,125.61 775.00,202.00 798.17,125.61 821.33,202.00 844.50,125.61 867.67,202.00 890.83,125.61 914.00,202.00" fill="none" stroke="#cf3629" stroke-width="2.1"/>
+    <polyline points="636.00,202.00 659.17,165.89 682.33,169.57 705.50,171.26 728.67,171.65 751.83,171.56 775.00,171.47 798.17,171.44 821.33,171.44 844.50,171.44 867.67,171.44 890.83,171.44 914.00,171.44" fill="none" stroke="#0f7d6e" stroke-width="2.6"/>
+    <text x="604" y="128.61" font-family="ui-monospace, Menlo, monospace" font-size="8.3" fill="#b32e24">5/8</text>
+    <text x="604" y="174.44" font-family="ui-monospace, Menlo, monospace" font-size="8.3" font-weight="700" fill="#0f6956">1/4</text>
+    <text x="610" y="218" font-family="ui-monospace, Menlo, monospace" font-size="8.4" fill="#0f7d6e">&#x2500; PGS &#x2192; 1/4</text>
+    <text x="716" y="218" font-family="ui-monospace, Menlo, monospace" font-size="8.4" fill="#cf3629">&#x2500; Jacobi 0 &#x2194; 5/8 (&#x03BB;_eig = &#x2212;3/2)</text>
+  </g>
+
+  <!-- ========================================================= -->
+  <!-- Panel 3 (Bottom-Right): Coulomb Friction Cone (F_n, F_t) -->
+  <!-- ========================================================= -->
+  <rect x="598" y="240" width="334" height="150" rx="6" fill="#faf6f0" stroke="#cbc5b7" stroke-width="1.2"/>
+  <g clip-path="url(#ch12-p3)">
+    <text x="610" y="259" font-family="ui-monospace, Menlo, monospace" font-size="9.4" font-weight="700" fill="#8c3123">Coulomb Friction Cone (@PHY.FrictionCone)</text>
+    <polygon points="638.00,366.00 912.00,366.00 912.00,305.50" fill="#cce9df" opacity="0.78"/>
+    <line x1="638.00" y1="366.00" x2="912.00" y2="305.50" stroke="#0f7d6e" stroke-width="1.9"/>
+    <line x1="638.00" y1="366.00" x2="912.00" y2="317.60" stroke="#d97714" stroke-width="1.6" stroke-dasharray="5 3"/>
+    <line x1="638.00" y1="278.00" x2="638.00" y2="366.00" stroke="#8e887d" stroke-width="1.1"/>
+    <line x1="638.00" y1="366.00" x2="912.00" y2="366.00" stroke="#8e887d" stroke-width="1.1"/>
+    <circle cx="860.81" cy="321.72" r="5.0" fill="#0f8c66" stroke="#ffffff" stroke-width="1.4"/>
+    <circle cx="847.49" cy="328.98" r="5.0" fill="#df7c1c" stroke="#ffffff" stroke-width="1.4"/>
+    <text x="742" y="295" font-family="ui-monospace, Menlo, monospace" font-size="8.3" font-weight="700" fill="#0f7d6e">&#x03BC;_s=0.50 (STICK)</text>
+    <text x="792" y="357" font-family="ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#c2650e">&#x03BC;_k=0.40 (SLIDE)</text>
+    <text x="608" y="382" font-family="ui-monospace, Menlo, monospace" font-size="7.7" fill="#5c626b">USC relation R_fric: &#x2016;f_t&#x2016; &#x2264; &#x03BC; f_n &#x2227; &#x2016;v_t&#x2016; f_t + &#x03BC; f_n v_t = 0</text>
+  </g>
+
+  <!-- Bottom Technical Summary Bar (3 balanced columns) -->
+  <rect x="28" y="404" width="904" height="112" rx="6" fill="#ffffff" stroke="#d5cfc2" stroke-width="1.2"/>
+  <text x="44" y="428" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700" fill="#242930">1. 2-Body XPBD &amp; Cayley (@PHY.XPBDUpdate)</text>
+  <text x="44" y="448" font-family="ui-monospace, Menlo, monospace" font-size="9.4" fill="#0f7d6e">M&#x2032;=M U(&#x0394;B), M&#x2032;M&#x2032;&#x0303;=1, &#x0394;P_w=0</text>
+  <text x="44" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" fill="#5d646e">Pure RatAlg pose step + Signorini limit</text>
+  <text x="44" y="498" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#0f7d6e">&#x0394;t-independent &#x03B1;, O(N_sub&#x207B;&#x00B2;) error</text>
+
+  <line x1="330" y1="416" x2="330" y2="504" stroke="#e5e0d4" stroke-width="1"/>
+  <text x="346" y="428" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700" fill="#242930">2. PGS vs. Jacobi (@PHY.PGSConv)</text>
+  <text x="346" y="448" font-family="ui-monospace, Menlo, monospace" font-size="9.4" fill="#b32e24">Q(&#x03BB;)&#x2212;Q(&#x03BB;&#x2032;) &#x2265; &#x00BD;w(&#x0394;&#x03BB;)&#x00B2; vs. 0&#x2194;5/8</text>
+  <text x="346" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" fill="#5d646e">Monotone dual QP descent vs. oscillation</text>
+  <text x="346" y="498" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#2554a6">Non-conflicting commutativity &#x2192; Ch.16</text>
+
+  <line x1="632" y1="416" x2="632" y2="504" stroke="#e5e0d4" stroke-width="1"/>
+  <text x="648" y="428" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700" fill="#242930">3. Friction &amp; Restitution (@PHY.FrictionLaws)</text>
+  <text x="648" y="448" font-family="ui-monospace, Menlo, monospace" font-size="9.4" fill="#c2650e">tan&#x03B8;&#x2264;&#x03BC;_s: drift=0; j_n&#x2265;0 (no stick)</text>
+  <text x="648" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" fill="#5d646e">Exclusive 2-stage friction &amp; bounce e&#x2208;[0,1]</text>
+  <text x="648" y="498" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#0f7d6e">Strict kinetic-energy non-increase &#x0394;T&#x2264;0</text>
+</svg>
