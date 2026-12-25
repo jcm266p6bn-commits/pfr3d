@@ -2,12 +2,11 @@
 window.BookEngine.registerChapter("part4_ch10", "ja", [
   "# 第10章 物理ベース光輸送・レンダリング方程式と超有限サンプリング",
   "",
-  "[第9章](#ch=part3_ch09)をもって、全 15 公理の上に立つ解析・幾何微積分の純数学基盤（第 3 部）が完結した。本章からはいよいよ **第 4 部「光輸送・ミニマル解析力学・非滑らか接触とリアクティブ設計」** に入る。第 4 部は **時間構造と滑らかさの 4 段階グラデーション** で構成されている。",
+  "[第9章](#ch=part3_ch09)をもって、全 15 公理の上に立つ解析・幾何微積分の純数学基盤（第 3 部）が完結した。本章からはいよいよ **第 4 部「光輸送・ミニマル解析力学と非滑らか接触」** に入る。第 4 部は **時間構造と滑らかさの 3 段階グラデーション** で構成されている（第 4 部の物理理論 3 章を完結させたのち、第 5 部で連続時間 FRP・余代数 `MSF`［第 13 章］と ADD 検証［第 14 章］の設計・検証ブリッジへ進み、第 6 部の GPU 実装へ接続する）。",
   "",
   "1. **第 10 章（本章・静的平衡物理）**: 時間微分はまだ使わない。定常放射流束保存 $\\nabla \\cdot \\mathbf{j}_{\\text{rad}} = 0$ と立体角積分（@GC.SolidAngle・@GC.ConsLaw）から物理ベース光輸送・BRDF・Kajiya のレンダリング方程式・2 階層 BVH 影レイ可視性・超有限サンプリングを完結させる。",
   "2. **第 11 章（滑らかな動的物理）**: 第 9 章の非可換部分積分・変分基本補題（@GC.FTC1D）と閉多面体慣性還元（@GC.PolyInertia）を受け、時間変分 $\\delta S = 0$ による保存系 PGA 剛体力学へ進む。",
   "3. **第 12 章（非滑らかな動的物理）**: 不等式拘束 $g \\ge 0$・XPBD・Signorini 相補性・Coulomb 摩擦円錐（第 7 章の上半連続関係回収）へ拡張する。",
-  "4. **第 13 章（時間構造の抽象統合）**: 第 11〜12 章の超有限ステップ遷移則を、第 7 章の Cartesian 閉性 $C(X, Y)$ と第 2 章の余代数 `MSF` で統合する。",
   "",
   "伝統的なコンピュータグラフィックスの教科書では、放射測定学、マイクロファセット BRDF の Smith 幾何減衰、Kajiya の積分方程式、BVH 空間構造、モンテカルロ重点サンプリング、そしてアンチエイリアシング（MSAA / SSAA）とガンマ補正が、それぞれ別の経験式や測度論的確率論に分散して語られがちである。しかし本書にはすでに、第 2 章の始代数・有限ハイロモーフィズム（@BMF.InitAlg・@BMF.Hylo）、第 4 章のエッジ関数 3 本と Top-Left 厳密排他律（@PGA.EdgeFun・@PGA.TopLeft）、第 5 章の 2-ブレード光線と Motor 逆変換引き戻し（@PGA.RayParam・@PGA.Reflect）、そして第 9 章の Outermorphism 曲面積分・立体角・連続体保存律（@GC.PullbackThm・@GC.SolidAngle・@GC.ConsLaw）がすべて揃っている。",
   "",
@@ -744,6 +743,6 @@ window.BookEngine.registerChapter("part4_ch10", "ja", [
   "本章をもって、3D エンジンの **「光と画像の理論（静的光輸送＋超有限サンプリング）」** が、追加公理ゼロ・測度論ゼロ・$4 \\times 4$ 行列ゼロのまま 1 本の計算的推論として完全に閉じた。",
   "",
   "* **方向空間と画像空間の超有限サンプリング統一**: 10.2 節 @RND.ImpSampleWarp の重点変数変換（Cosine / GGX）と 10.5 節 @RND.LineZeroMeasure・@RND.SSAAErrorLaws の $C_N \\le 3N$ 格子誤差評価により、球面方向積分も不連続なピクセル積分も、ともに単位正方形 $[0, 1]^2$ 上の超有限格子平均（BMF `fold`）＋標準部分 $\\mathrm{st}$ として完全に統一された。",
-  "* **第 5 部・第 15 章（Compute Shader タイルラスタライザ）への直結**: 10.4 節の @RND.BVHSoundness・@RND.TwoLevelShadow・@RND.DirectLight（2 階層 TLAS/BLAS × Motor 逆変換影レイ）と 10.5 節の @RND.SSAAErrorLaws・@RND.ToneGammaLaw（$2 \\times 2$ MSAA デフォルト vs. 純粋 SSAA 切替＋線形平均後トーンマップ）は、第 15 章の完全 atomic ゼロ BMF タイルラスタライザ（`DEMO.Ch15Rast`）の正確な数学仕様そのものである。",
+  "* **第 6 部・第 15 章（Compute Shader タイルラスタライザ）への直結**: 10.4 節の @RND.BVHSoundness・@RND.TwoLevelShadow・@RND.DirectLight（2 階層 TLAS/BLAS × Motor 逆変換影レイ）と 10.5 節の @RND.SSAAErrorLaws・@RND.ToneGammaLaw（$2 \\times 2$ MSAA デフォルト vs. 純粋 SSAA 切替＋線形平均後トーンマップ）は、第 15 章の完全 atomic ゼロ BMF タイルラスタライザ（`DEMO.Ch15Rast`）の正確な数学仕様そのものである。",
   "* **次章（第 11 章：PGA 剛体力学と超有限変分原理）への跳躍**: 本章までは時間が静止していた（定常光輸送 $\\nabla \\cdot \\mathbf{j}_{\\text{rad}} = 0$）。次章ではいよいよ **時間 $t$ が動き出す**。第 4 章の 2-ブレード対称ペアリング $(L_1 \\vee L_2)_0$、第 8 章の剛体運動学 $\\dot{M} = -\\frac{1}{2}MB$ と随伴微分、そして第 9 章の閉三角形メッシュ慣性還元（@GC.PolyInertia）と非可換部分積分・変分基本補題（@GC.FTC1D）を合流させ、退化計量 $e_0^2 = 0$ 下で非退化な運動エネルギーを与える双対慣性写像 `PGA.InertiaMap`、超有限時間格子上の離散 Euler–Poincaré 変分 $\\delta S = 0$（シンプレクティック積分器）、および異方性ジャイロ項の 1 ステップ Newton 陰的更新（`DEMO.Ch11Rigid`：テニスラケット効果）へと突き進む。"
 ]);

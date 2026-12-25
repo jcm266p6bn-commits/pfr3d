@@ -2,7 +2,7 @@
 window.BookEngine.registerChapter("part1_ch01", "en", [
   "# Chapter 1: Starting from a Plain Allegory",
   "",
-  "Here the main narrative of the book (Parts 1–5) begins. Our goal is to build a purely functional reactive 3D engine in Haskell and WebGPU Compute Shaders—with zero $4 \\times 4$ matrices and no fixed-function rasterizer—along a **single calculational path (*calculational style*)**.",
+  "Here the main narrative of the book (Parts 1–6) begins. Our goal is to build a purely functional reactive 3D engine in Haskell and WebGPU Compute Shaders—with zero $4 \\times 4$ matrices and no fixed-function rasterizer—along a **single calculational path (*calculational style*)**.",
   "",
   "> **Overview of the Completed MVP: \"The PFR3D Showcase\"**",
   "> By the destination of this book (Chapter 17), four components run together at 60fps in a unified 3D scene:",

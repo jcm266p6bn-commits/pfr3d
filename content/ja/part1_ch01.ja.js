@@ -2,7 +2,7 @@
 window.BookEngine.registerChapter("part1_ch01", "ja", [
   "# 第1章 素の Allegory から出発する",
   "",
-  "ここから本編（第1部〜第5部）が始まる。私たちが目指すゴールは、$4 \\times 4$ 行列も固定機能ラスタライザも一切使わず、**1本の計算的推論（*calculational style*）** だけで Haskell ＋ WebGPU Compute Shader 上に純粋関数型リアクティブ 3D エンジンを組み上げることである。",
+  "ここから本編（第1部〜第6部）が始まる。私たちが目指すゴールは、$4 \\times 4$ 行列も固定機能ラスタライザも一切使わず、**1本の計算的推論（*calculational style*）** だけで Haskell ＋ WebGPU Compute Shader 上に純粋関数型リアクティブ 3D エンジンを組み上げることである。",
   "",
   "> **完成 MVP「The PFR3D Showcase」への全体見取り図**",
   "> 本書の終着点（第17章）では、次の4要素が 60fps で統合稼働する 3D シーンを組み上げる。",

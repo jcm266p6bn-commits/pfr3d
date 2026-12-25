@@ -15,7 +15,7 @@ window.BookEngine.registerChapter("part3_ch09", "ja", [
   "> **この章の3行サマリ**",
   "> * **この章で追加する公理・構造**: **なし（追加公理 0）**。第 7 章までに完結した全 15 公理のみを用い、1D→$k$D の加法的超有限 `fold`（@ref:GC.Int1DDef・@ref:GC.IntKDef）とベクトル微分作用素 $\\nabla$・上付きドット記法（@ref:GC.VecDerivDef）を導入する。",
   "> * **それで解禁されるエンジン機能**: 1 変数超有限積分・微積分の基本定理・非可換部分積分と変分基本補題（第 11 章変分力学の土台）、多変数連鎖律と Schwarz 対称性、$k$ 次元直交セル上の Fubini 交換と **超準 Geometric Calculus の基本定理**（@ref:GC.FundThm）、$C^2$ パッチ引き戻しによる **Gauss 発散律・古典 Stokes 回転律・球面／半球面立体角積分**（$\\int_{\\Omega_+}\\cos.\\theta\\,d\\omega = \\pi$ と球殻逆二乗流束不変律：第 10 章光輸送の舞台）、連続体保存律、**閉三角形メッシュの体積・重心・2 次慣性モーメント有理表面積還元**（第 4 章 $V_{\\text{tet}}$ 再利用 $\\to$ 第 11 章 `PGA.InertiaMap` へ直結）、および時空代数 Maxwell 方程式 $\\nabla_{\\text{ST}} F = J$。",
-  "> * **まだ先送りするもの**: 放射輝度不変性・BRDF 公理・Kajiya のレンダリング方程式と超有限スーパーサンプリング（第 10 章・`DEMO.Ch10Light`）、双対慣性写像 $\\mathcal{I}_{\\text{body}}$・PGA 剛体変分力学・非滑らか接触 XPBD（第 11〜12 章・`DEMO.Ch11Rigid`/`DEMO.Ch12Phys`）、および余代数 `MSF`・ADD 検証・Compute Shader 実装（第 13〜16 章）。",
+  "> * **まだ先送りするもの**: 放射輝度不変性・BRDF 公理・Kajiya のレンダリング方程式と超有限スーパーサンプリング（第 10 章・`DEMO.Ch10Light`）、双対慣性写像 $\\mathcal{I}_{\\text{body}}$・PGA 剛体変分力学・非滑らか接触 XPBD（第 11〜12 章・`DEMO.Ch11Rigid`/`DEMO.Ch12Phys`）、および余代数 `MSF`・ADD 検証・Compute Shader 実装（第 13〜17 章）。",
   "",
   "---",
   "",
