@@ -73,7 +73,7 @@ fn motor_rev(m: Motor) -> Motor {
 // @PGA.ProjMotor: 16-basis derived geometric product of even multivectors
 fn motor_mul(a: Motor, b: Motor) -> Motor {
     return Motor(
-        vec4<f32>(((((a.q0.x * b.q0.x) - (a.q0.w * b.q0.w)) - (a.q0.y * b.q0.y)) - (a.q0.z * b.q0.z)), ((((a.q0.w * b.q0.z) + (a.q0.x * b.q0.y)) + (a.q0.y * b.q0.x)) - (a.q0.z * b.q0.w)), (-((((a.q0.w * b.q0.y) - (a.q0.x * b.q0.z)) - (a.q0.y * b.q0.w)) - (a.q0.z * b.q0.x))), ((((a.q0.w * b.q0.x) + (a.q0.x * b.q0.w)) + (a.q0.z * b.q0.y)) - (a.q0.y * b.q0.z))),
+        vec4<f32>(((((a.q0.x * b.q0.x) - (a.q0.w * b.q0.w)) - (a.q0.y * b.q0.y)) - (a.q0.z * b.q0.z)), ((((a.q0.w * b.q0.z) + (a.q0.x * b.q0.y)) + (a.q0.y * b.q0.x)) - (a.q0.z * b.q0.w)), ((((a.q0.x * b.q0.z) + (a.q0.y * b.q0.w)) + (a.q0.z * b.q0.x)) - (a.q0.w * b.q0.y)), ((((a.q0.w * b.q0.x) + (a.q0.x * b.q0.w)) + (a.q0.z * b.q0.y)) - (a.q0.y * b.q0.z))),
         vec4<f32>(((((((((a.q0.w * b.q1.y) + (a.q0.x * b.q1.x)) + (a.q1.x * b.q0.x)) + (a.q1.z * b.q0.z)) - (a.q0.y * b.q1.w)) - (a.q0.z * b.q1.z)) - (a.q1.w * b.q0.y)) - (a.q1.y * b.q0.w)), ((((((((a.q0.x * b.q1.y) + (a.q0.y * b.q1.z)) + (a.q1.x * b.q0.w)) + (a.q1.y * b.q0.x)) - (a.q0.w * b.q1.x)) - (a.q0.z * b.q1.w)) - (a.q1.w * b.q0.z)) - (a.q1.z * b.q0.y)), ((((((((a.q0.x * b.q1.z) + (a.q0.z * b.q1.x)) + (a.q1.y * b.q0.y)) + (a.q1.z * b.q0.x)) - (a.q0.w * b.q1.w)) - (a.q0.y * b.q1.y)) - (a.q1.w * b.q0.w)) - (a.q1.x * b.q0.z)), ((((((((a.q0.w * b.q1.z) + (a.q0.x * b.q1.w)) + (a.q0.y * b.q1.x)) + (a.q0.z * b.q1.y)) + (a.q1.w * b.q0.x)) + (a.q1.x * b.q0.y)) + (a.q1.y * b.q0.z)) + (a.q1.z * b.q0.w)))
     );
 }
@@ -192,7 +192,7 @@ fn spin_normalize(m: Motor) -> Motor {
 // @LIE.ChaslesDecomp(2): Chasles invariant decomposition B = B_1 + B_2, axis l_unit & pitch h
 fn screw_axis_geom(a: Bivector) -> ScrewGeom {
     let t0: f32 = (((a.e.x * a.e.x) + (a.e.y * a.e.y)) + (a.e.z * a.e.z));
-    let b1: bool = (t0 <= 1.000000e-10);
+    let b1: bool = (t0 <= 1.00000000e-10);
     let t2: f32 = select(t0, 0.0, (0.0 >= t0));
     let t3: f32 = sqrt(t2);
     let t4: f32 = select(t3, 1.0, b1);
@@ -218,7 +218,7 @@ fn screw_axis_geom(a: Bivector) -> ScrewGeom {
     let t24: f32 = (2.0 * a.i.y);
     let t25: f32 = (2.0 * a.i.z);
     let t26: f32 = (((t23 * t23) + (t24 * t24)) + (t25 * t25));
-    let b27: bool = (t26 <= 1.000000e-12);
+    let b27: bool = (t26 <= 1.00000000e-12);
     let t28: f32 = select(t26, 0.0, (0.0 >= t26));
     let t29: f32 = sqrt(t28);
     let t30: f32 = select(t29, 1.0, b27);
@@ -250,11 +250,11 @@ fn motor_exp(a: Bivector) -> Motor {
     let t5: f32 = sin(t2);
     let t6: f32 = select(t2, 1.0, b4);
     let t7: f32 = (t5 / t6);
-    let t8: f32 = select(t7, (1.0 - (t0 * (0.166666667 - (t0 * (0.008333333 - (t0 * (0.000198413 - (2.755732e-6 * t0)))))))), b4);
+    let t8: f32 = select(t7, (1.0 - (t0 * (0.166666667 - (t0 * (0.00833333333 - (t0 * (0.000198412698 - (2.75573192e-6 * t0)))))))), b4);
     let t9: f32 = (0.5 * (((2.0 * (a.e.x * a.i.x)) + (2.0 * (a.e.y * a.i.y))) + (2.0 * (a.e.z * a.i.z))));
     let t10: f32 = select(t0, 1.0, b4);
     let t11: f32 = ((t7 - t3) / t10);
-    let t12: f32 = select(t11, (0.333333333 - (t0 * (0.033333333 - (t0 * (0.001190476 - (t0 * (0.000022046 - (2.505211e-7 * t0)))))))), b4);
+    let t12: f32 = select(t11, (0.333333333 - (t0 * (0.0333333333 - (t0 * (0.00119047619 - (t0 * (0.0000220458554 - (2.50521084e-7 * t0)))))))), b4);
     let t13: f32 = (t9 * t12);
     return Motor(
         vec4<f32>(t3, (a.e.x * t8), (a.e.y * t8), (a.e.z * t8)),
@@ -268,17 +268,17 @@ fn motor_log(m: Motor) -> Bivector {
     let b1: bool = ((t0 < 0.01) && (m.q0.x > 0.0));
     let t2: f32 = select(t0, 0.0, (0.0 >= t0));
     let t3: f32 = sqrt(t2);
-    let t4: f32 = select(1.000000e-7, t3, (t3 >= 1.000000e-7));
+    let t4: f32 = select(1.00000000e-7, t3, (t3 >= 1.00000000e-7));
     let t5: f32 = select(t4, 1.0, b1);
     let t6: f32 = select(t5, 0.0, b1);
     let t7: f32 = select(m.q0.x, 1.0, b1);
     let t8: f32 = atan2(t6, t7);
     let t9: f32 = (t8 / t5);
-    let t10: f32 = select(t9, (1.0 + ((0.166666667 + ((0.075 + ((0.044642857 + ((0.030381944 + (0.022372159 * t0)) * t0)) * t0)) * t0)) * t0)), b1);
-    let t11: f32 = select(1.000000e-10, t0, (t0 >= 1.000000e-10));
+    let t10: f32 = select(t9, (1.0 + ((0.166666667 + ((0.075 + ((0.0446428571 + ((0.0303819444 + (0.0223721591 * t0)) * t0)) * t0)) * t0)) * t0)), b1);
+    let t11: f32 = select(1.00000000e-10, t0, (t0 >= 1.00000000e-10));
     let t12: f32 = select(t11, 1.0, b1);
     let t13: f32 = ((1.0 - (m.q0.x * t9)) / t12);
-    let t14: f32 = select(t13, (0.333333333 + ((0.133333333 + ((0.076190476 + ((0.050793651 + ((0.036940837 + (0.028416028 * t0)) * t0)) * t0)) * t0)) * t0)), b1);
+    let t14: f32 = select(t13, (0.333333333 + ((0.133333333 + ((0.0761904762 + ((0.0507936508 + ((0.0369408369 + (0.0284160284 * t0)) * t0)) * t0)) * t0)) * t0)), b1);
     let t15: f32 = (m.q1.w * t14);
     return Bivector(
         vec3<f32>((m.q0.y * t10), (m.q0.z * t10), (m.q0.w * t10)),
@@ -289,7 +289,7 @@ fn motor_log(m: Motor) -> Bivector {
 // @LIE.MotorExp(3): Case-3 global surjectivity preimage A_e - M_20 for antipodal pure translations (s = -1, r = 0)
 fn motor_log_case3(m: Motor) -> Bivector {
     let t0: f32 = (((m.q1.x * m.q1.x) + (m.q1.y * m.q1.y)) + (m.q1.z * m.q1.z));
-    let b1: bool = (t0 <= 1.000000e-10);
+    let b1: bool = (t0 <= 1.00000000e-10);
     let t2: f32 = select(t0, 0.0, (0.0 >= t0));
     let t3: f32 = sqrt(t2);
     let t4: f32 = select(t3, 1.0, b1);

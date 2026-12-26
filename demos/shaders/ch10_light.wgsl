@@ -90,7 +90,7 @@ fn motor_rev(m: Motor) -> Motor {
 // @PGA.ProjMotor: 16-basis derived geometric product of even multivectors
 fn motor_mul(a: Motor, b: Motor) -> Motor {
     return Motor(
-        vec4<f32>(((((a.q0.x * b.q0.x) - (a.q0.w * b.q0.w)) - (a.q0.y * b.q0.y)) - (a.q0.z * b.q0.z)), ((((a.q0.w * b.q0.z) + (a.q0.x * b.q0.y)) + (a.q0.y * b.q0.x)) - (a.q0.z * b.q0.w)), (-((((a.q0.w * b.q0.y) - (a.q0.x * b.q0.z)) - (a.q0.y * b.q0.w)) - (a.q0.z * b.q0.x))), ((((a.q0.w * b.q0.x) + (a.q0.x * b.q0.w)) + (a.q0.z * b.q0.y)) - (a.q0.y * b.q0.z))),
+        vec4<f32>(((((a.q0.x * b.q0.x) - (a.q0.w * b.q0.w)) - (a.q0.y * b.q0.y)) - (a.q0.z * b.q0.z)), ((((a.q0.w * b.q0.z) + (a.q0.x * b.q0.y)) + (a.q0.y * b.q0.x)) - (a.q0.z * b.q0.w)), ((((a.q0.x * b.q0.z) + (a.q0.y * b.q0.w)) + (a.q0.z * b.q0.x)) - (a.q0.w * b.q0.y)), ((((a.q0.w * b.q0.x) + (a.q0.x * b.q0.w)) + (a.q0.z * b.q0.y)) - (a.q0.y * b.q0.z))),
         vec4<f32>(((((((((a.q0.w * b.q1.y) + (a.q0.x * b.q1.x)) + (a.q1.x * b.q0.x)) + (a.q1.z * b.q0.z)) - (a.q0.y * b.q1.w)) - (a.q0.z * b.q1.z)) - (a.q1.w * b.q0.y)) - (a.q1.y * b.q0.w)), ((((((((a.q0.x * b.q1.y) + (a.q0.y * b.q1.z)) + (a.q1.x * b.q0.w)) + (a.q1.y * b.q0.x)) - (a.q0.w * b.q1.x)) - (a.q0.z * b.q1.w)) - (a.q1.w * b.q0.z)) - (a.q1.z * b.q0.y)), ((((((((a.q0.x * b.q1.z) + (a.q0.z * b.q1.x)) + (a.q1.y * b.q0.y)) + (a.q1.z * b.q0.x)) - (a.q0.w * b.q1.w)) - (a.q0.y * b.q1.y)) - (a.q1.w * b.q0.w)) - (a.q1.x * b.q0.z)), ((((((((a.q0.w * b.q1.z) + (a.q0.x * b.q1.w)) + (a.q0.y * b.q1.x)) + (a.q0.z * b.q1.y)) + (a.q1.w * b.q0.x)) + (a.q1.x * b.q0.y)) + (a.q1.y * b.q0.z)) + (a.q1.z * b.q0.w)))
     );
 }
@@ -227,7 +227,7 @@ fn smith_g1_ggx(alpha: f32, ndw: f32) -> f32 {
     let t1: f32 = (t0 * t0);
     let t2: f32 = sqrt((((1.0 - t1) * (alpha * alpha)) + t1));
     let t3: f32 = (t2 + t0);
-    let t4: f32 = select(1.000000e-7, t3, (t3 >= 1.000000e-7));
+    let t4: f32 = select(1.00000000e-7, t3, (t3 >= 1.00000000e-7));
     let t5: f32 = ((2.0 * t0) / t4);
     let t6: f32 = select(0.0, t5, (ndw > 0.0));
     return t6;
@@ -243,7 +243,7 @@ fn smith_g2_ggx(alpha: f32, ndi: f32, ndo: f32) -> f32 {
     let t5: f32 = (t1 * t1);
     let t6: f32 = sqrt((((1.0 - t5) * t3) + t5));
     let t7: f32 = ((t4 * t1) + (t6 * t0));
-    let t8: f32 = select(1.000000e-7, t7, (t7 >= 1.000000e-7));
+    let t8: f32 = select(1.00000000e-7, t7, (t7 >= 1.00000000e-7));
     let t9: f32 = ((2.0 * (t0 * t1)) / t8);
     let t10: f32 = select(0.0, t9, ((ndi > 0.0) && (ndo > 0.0)));
     return t10;
@@ -259,7 +259,7 @@ fn ggx_vis(alpha: f32, ndi: f32, ndo: f32) -> f32 {
     let t5: f32 = (t4 * t4);
     let t6: f32 = sqrt((((1.0 - t5) * t2) + t5));
     let t7: f32 = ((t3 * t4) + (t6 * t0));
-    let t8: f32 = select(1.000000e-7, t7, (t7 >= 1.000000e-7));
+    let t8: f32 = select(1.00000000e-7, t7, (t7 >= 1.00000000e-7));
     let t9: f32 = (0.5 / t8);
     let t10: f32 = select(0.0, t9, ((ndi > 0.0) && (ndo > 0.0)));
     return t10;
@@ -275,11 +275,11 @@ fn motor_exp(a: Bivector) -> Motor {
     let t5: f32 = sin(t2);
     let t6: f32 = select(t2, 1.0, b4);
     let t7: f32 = (t5 / t6);
-    let t8: f32 = select(t7, (1.0 - (t0 * (0.166666667 - (t0 * (0.008333333 - (t0 * (0.000198413 - (2.755732e-6 * t0)))))))), b4);
+    let t8: f32 = select(t7, (1.0 - (t0 * (0.166666667 - (t0 * (0.00833333333 - (t0 * (0.000198412698 - (2.75573192e-6 * t0)))))))), b4);
     let t9: f32 = (0.5 * (((2.0 * (a.e.x * a.i.x)) + (2.0 * (a.e.y * a.i.y))) + (2.0 * (a.e.z * a.i.z))));
     let t10: f32 = select(t0, 1.0, b4);
     let t11: f32 = ((t7 - t3) / t10);
-    let t12: f32 = select(t11, (0.333333333 - (t0 * (0.033333333 - (t0 * (0.001190476 - (t0 * (0.000022046 - (2.505211e-7 * t0)))))))), b4);
+    let t12: f32 = select(t11, (0.333333333 - (t0 * (0.0333333333 - (t0 * (0.00119047619 - (t0 * (0.0000220458554 - (2.50521084e-7 * t0)))))))), b4);
     let t13: f32 = (t9 * t12);
     return Motor(
         vec4<f32>(t3, (a.e.x * t8), (a.e.y * t8), (a.e.z * t8)),
@@ -298,7 +298,7 @@ fn brdf_norm_phong(rhoS: f32, p: f32, n: vec3<f32>, wi: vec3<f32>, wo: vec3<f32>
     let t1: f32 = (2.0 * t0);
     let t2: f32 = (((wi.x * ((n.x * t1) - wo.x)) + (wi.y * ((n.y * t1) - wo.y))) + (wi.z * ((n.z * t1) - wo.z)));
     let t3: f32 = select(t2, 0.0, (0.0 >= t2));
-    let t4: f32 = select(1.000000e-20, t3, (t3 >= 1.000000e-20));
+    let t4: f32 = select(1.00000000e-20, t3, (t3 >= 1.00000000e-20));
     let t5: f32 = log(t4);
     let t6: f32 = exp((p * t5));
     let t7: f32 = select(0.0, t6, (t3 > 0.0));
@@ -314,14 +314,14 @@ fn brdf_blinn_phong_naive(rhoS: f32, p: f32, n: vec3<f32>, wi: vec3<f32>, wo: ve
     let t3: f32 = (((t0 * t0) + (t1 * t1)) + (t2 * t2));
     let t4: f32 = sqrt(t3);
     let t5: f32 = (1.0 / t4);
-    let t6: f32 = select(0.0, t5, (t3 > 1.000000e-12));
+    let t6: f32 = select(0.0, t5, (t3 > 1.00000000e-12));
     let t7: f32 = (((n.x * (t0 * t6)) + (n.y * (t1 * t6))) + (n.z * (t2 * t6)));
     let t8: f32 = select(t7, 0.0, (0.0 >= t7));
-    let t9: f32 = select(1.000000e-20, t8, (t8 >= 1.000000e-20));
+    let t9: f32 = select(1.00000000e-20, t8, (t8 >= 1.00000000e-20));
     let t10: f32 = log(t9);
     let t11: f32 = exp((p * t10));
     let t12: f32 = select(0.0, t11, (t8 > 0.0));
-    let t13: f32 = select(0.0, ((rhoS * (0.039788736 * (8.0 + p))) * t12), (((((n.x * wi.x) + (n.y * wi.y)) + (n.z * wi.z)) > 0.0) && ((((n.x * wo.x) + (n.y * wo.y)) + (n.z * wo.z)) > 0.0)));
+    let t13: f32 = select(0.0, ((rhoS * (0.0397887358 * (8.0 + p))) * t12), (((((n.x * wi.x) + (n.y * wi.y)) + (n.z * wi.z)) > 0.0) && ((((n.x * wo.x) + (n.y * wo.y)) + (n.z * wo.z)) > 0.0)));
     return t13;
 }
 
@@ -346,7 +346,7 @@ fn brdf_ggx_cook_torrance(alpha: f32, f0: f32, n: vec3<f32>, wi: vec3<f32>, wo: 
     let t6: f32 = (((t3 * t3) + (t4 * t4)) + (t5 * t5));
     let t7: f32 = sqrt(t6);
     let t8: f32 = (1.0 / t7);
-    let t9: f32 = select(0.0, t8, (t6 > 1.000000e-12));
+    let t9: f32 = select(0.0, t8, (t6 > 1.00000000e-12));
     let t10: f32 = (t3 * t9);
     let t11: f32 = (t4 * t9);
     let t12: f32 = (t5 * t9);
@@ -368,7 +368,7 @@ fn brdf_ggx_cook_torrance(alpha: f32, f0: f32, n: vec3<f32>, wi: vec3<f32>, wo: 
     let t28: f32 = (t27 * t27);
     let t29: f32 = sqrt((((1.0 - t28) * t19) + t28));
     let t30: f32 = ((t26 * t27) + (t29 * t24));
-    let t31: f32 = select(1.000000e-7, t30, (t30 >= 1.000000e-7));
+    let t31: f32 = select(1.00000000e-7, t30, (t30 >= 1.00000000e-7));
     let t32: f32 = (0.5 / t31);
     let t33: f32 = select(0.0, t32, b2);
     let t34: f32 = select(0.0, ((f0 + ((1.0 - f0) * (t16 * (t17 * t17)))) * (t23 * t33)), b2);
@@ -395,7 +395,7 @@ fn warp_ggx_hemisphere(alpha: f32, u1: f32, u2: f32) -> vec3<f32> {
     let t1: f32 = select(u1, 0.0, (0.0 >= u1));
     let t2: f32 = select(t1, 1.0, (1.0 <= t1));
     let t3: f32 = (1.0 + ((t0 - 1.0) * t2));
-    let t4: f32 = select(1.000000e-7, t3, (t3 >= 1.000000e-7));
+    let t4: f32 = select(1.00000000e-7, t3, (t3 >= 1.00000000e-7));
     let t5: f32 = ((t0 * t2) / t4);
     let t6: f32 = select(t5, 0.0, (0.0 >= t5));
     let t7: f32 = sqrt(t6);
@@ -414,7 +414,7 @@ fn ggx_rho_hd_sample(alpha: f32, f0: f32, u1: f32, u2: f32, wo: vec3<f32>) -> f3
     let t1: f32 = select(u1, 0.0, (0.0 >= u1));
     let t2: f32 = select(t1, 1.0, (1.0 <= t1));
     let t3: f32 = (1.0 + ((t0 - 1.0) * t2));
-    let t4: f32 = select(1.000000e-7, t3, (t3 >= 1.000000e-7));
+    let t4: f32 = select(1.00000000e-7, t3, (t3 >= 1.00000000e-7));
     let t5: f32 = ((t0 * t2) / t4);
     let t6: f32 = select(t5, 0.0, (0.0 >= t5));
     let t7: f32 = sqrt(t6);
@@ -440,10 +440,10 @@ fn ggx_rho_hd_sample(alpha: f32, f0: f32, u1: f32, u2: f32, wo: vec3<f32>) -> f3
     let t27: f32 = (t24 * t24);
     let t28: f32 = sqrt((((1.0 - t27) * t0) + t27));
     let t29: f32 = ((t26 * t24) + (t28 * t23));
-    let t30: f32 = select(1.000000e-7, t29, (t29 >= 1.000000e-7));
+    let t30: f32 = select(1.00000000e-7, t29, (t29 >= 1.00000000e-7));
     let t31: f32 = ((2.0 * (t23 * t24)) / t30);
     let t32: f32 = select(0.0, t31, (b17 && b18));
-    let t33: f32 = select(1.000000e-7, t14, (t14 >= 1.000000e-7));
+    let t33: f32 = select(1.00000000e-7, t14, (t14 >= 1.00000000e-7));
     let t34: f32 = (((f0 + ((1.0 - f0) * (t21 * (t22 * t22)))) * (t15 * t32)) / t33);
     let t35: f32 = select(0.0, t34, (b17 && (b18 && ((t15 > 0.0) && (t13 > 0.0)))));
     return t35;
@@ -455,7 +455,7 @@ fn tone_gamma_scalar(gamma: f32, x: f32) -> f32 {
     let t1: f32 = (t0 / (1.0 + t0));
     let t2: f32 = select(t1, 0.0, (0.0 >= t1));
     let t3: f32 = (1.0 / gamma);
-    let t4: f32 = select(1.000000e-20, t2, (t2 >= 1.000000e-20));
+    let t4: f32 = select(1.00000000e-20, t2, (t2 >= 1.00000000e-20));
     let t5: f32 = log(t4);
     let t6: f32 = exp((t3 * t5));
     let t7: f32 = select(0.0, t6, (t2 > 0.0));
@@ -468,7 +468,7 @@ fn point_light_irradiance(phi0: f32, xPos: vec3<f32>, normal: vec3<f32>, lightPo
     let t1: f32 = (lightPos.y - xPos.y);
     let t2: f32 = (lightPos.z - xPos.z);
     let t3: f32 = (((t0 * t0) + (t1 * t1)) + (t2 * t2));
-    let t4: f32 = select(1.000000e-6, t3, (t3 >= 1.000000e-6));
+    let t4: f32 = select(1.00000000e-6, t3, (t3 >= 1.00000000e-6));
     let t5: f32 = (phi0 / (12.566370614 * t4));
     let t6: f32 = sqrt(t4);
     let t7: f32 = ((((normal.x * t0) + (normal.y * t1)) + (normal.z * t2)) / t6);

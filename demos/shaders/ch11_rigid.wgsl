@@ -85,7 +85,7 @@ const PSI2_C1: f32 = 0.090625;
 const PSI2_C3: f32 = 0.170625;
 // Exact oblique-projection Poinsot ellipsoid silhouette matrix Q = (P J^{-1} P^T)^{-1}
 const ELL_Q11: f32 = 0.265283982;
-const ELL_Q12: f32 = 0.021724856;
+const ELL_Q12: f32 = 0.0217248556;
 const ELL_Q22: f32 = 0.583404313;
 // Offset body attachment point P_r for Mode 1 smooth elastic potential V_alpha(g)
 const ELASTIC_R_BODY: vec3<f32> = vec3<f32>(0.55, 0.28, 0.14);
@@ -107,7 +107,7 @@ fn motor_rev(m: Motor) -> Motor {
 // @PGA.DefRat: 16-basis derived geometric product of PGA Motors
 fn motor_mul(a: Motor, b: Motor) -> Motor {
     return Motor(
-        vec4<f32>(((((a.q0.x * b.q0.x) - (a.q0.w * b.q0.w)) - (a.q0.y * b.q0.y)) - (a.q0.z * b.q0.z)), ((((a.q0.w * b.q0.z) + (a.q0.x * b.q0.y)) + (a.q0.y * b.q0.x)) - (a.q0.z * b.q0.w)), (-((((a.q0.w * b.q0.y) - (a.q0.x * b.q0.z)) - (a.q0.y * b.q0.w)) - (a.q0.z * b.q0.x))), ((((a.q0.w * b.q0.x) + (a.q0.x * b.q0.w)) + (a.q0.z * b.q0.y)) - (a.q0.y * b.q0.z))),
+        vec4<f32>(((((a.q0.x * b.q0.x) - (a.q0.w * b.q0.w)) - (a.q0.y * b.q0.y)) - (a.q0.z * b.q0.z)), ((((a.q0.w * b.q0.z) + (a.q0.x * b.q0.y)) + (a.q0.y * b.q0.x)) - (a.q0.z * b.q0.w)), ((((a.q0.x * b.q0.z) + (a.q0.y * b.q0.w)) + (a.q0.z * b.q0.x)) - (a.q0.w * b.q0.y)), ((((a.q0.w * b.q0.x) + (a.q0.x * b.q0.w)) + (a.q0.z * b.q0.y)) - (a.q0.y * b.q0.z))),
         vec4<f32>(((((((((a.q0.w * b.q1.y) + (a.q0.x * b.q1.x)) + (a.q1.x * b.q0.x)) + (a.q1.z * b.q0.z)) - (a.q0.y * b.q1.w)) - (a.q0.z * b.q1.z)) - (a.q1.w * b.q0.y)) - (a.q1.y * b.q0.w)), ((((((((a.q0.x * b.q1.y) + (a.q0.y * b.q1.z)) + (a.q1.x * b.q0.w)) + (a.q1.y * b.q0.x)) - (a.q0.w * b.q1.x)) - (a.q0.z * b.q1.w)) - (a.q1.w * b.q0.z)) - (a.q1.z * b.q0.y)), ((((((((a.q0.x * b.q1.z) + (a.q0.z * b.q1.x)) + (a.q1.y * b.q0.y)) + (a.q1.z * b.q0.x)) - (a.q0.w * b.q1.w)) - (a.q0.y * b.q1.y)) - (a.q1.w * b.q0.w)) - (a.q1.x * b.q0.z)), ((((((((a.q0.w * b.q1.z) + (a.q0.x * b.q1.w)) + (a.q0.y * b.q1.x)) + (a.q0.z * b.q1.y)) + (a.q1.w * b.q0.x)) + (a.q1.x * b.q0.y)) + (a.q1.y * b.q0.z)) + (a.q1.z * b.q0.w)))
     );
 }
@@ -421,7 +421,7 @@ fn split_step_axis2(iner: vec4<f32>, h: f32, st: RigidState) -> RigidState {
     let t8: f32 = ((st.p.i.x * t4) - (st.p.i.z * t5));
     let t9: f32 = ((st.p.i.x * t5) + (st.p.i.z * t4));
     return RigidState(
-        Motor(vec4<f32>(((st.m.q0.x * t4) + (st.m.q0.z * t5)), ((st.m.q0.y * t4) - (st.m.q0.w * t5)), (-((st.m.q0.x * t5) - (st.m.q0.z * t4))), ((st.m.q0.w * t4) + (st.m.q0.y * t5))), vec4<f32>(((st.m.q1.x * t4) - (st.m.q1.z * t5)), ((st.m.q1.w * t5) + (st.m.q1.y * t4)), ((st.m.q1.x * t5) + (st.m.q1.z * t4)), ((st.m.q1.w * t4) - (st.m.q1.y * t5)))),
+        Motor(vec4<f32>(((st.m.q0.x * t4) + (st.m.q0.z * t5)), ((st.m.q0.y * t4) - (st.m.q0.w * t5)), ((st.m.q0.z * t4) - (st.m.q0.x * t5)), ((st.m.q0.w * t4) + (st.m.q0.y * t5))), vec4<f32>(((st.m.q1.x * t4) - (st.m.q1.z * t5)), ((st.m.q1.w * t5) + (st.m.q1.y * t4)), ((st.m.q1.x * t5) + (st.m.q1.z * t4)), ((st.m.q1.w * t4) - (st.m.q1.y * t5)))),
         Bivector(vec3<f32>(((t6 * t4) - (t7 * t5)), (((st.p.e.y * t4) * t4) + ((st.p.e.y * t5) * t5)), ((t7 * t4) + (t6 * t5))), vec3<f32>(((t8 * t4) - (t9 * t5)), (((st.p.i.y * t4) * t4) + ((st.p.i.y * t5) * t5)), ((t9 * t4) + (t8 * t5))))
     );
 }
@@ -439,7 +439,7 @@ fn split_step_axis3(iner: vec4<f32>, h: f32, st: RigidState) -> RigidState {
     let t8: f32 = ((st.p.i.x * t5) + (st.p.i.y * t4));
     let t9: f32 = ((st.p.i.y * t5) - (st.p.i.x * t4));
     return RigidState(
-        Motor(vec4<f32>(((st.m.q0.w * t4) + (st.m.q0.x * t5)), ((st.m.q0.y * t5) + (st.m.q0.z * t4)), (-((st.m.q0.y * t4) - (st.m.q0.z * t5))), ((st.m.q0.w * t5) - (st.m.q0.x * t4))), vec4<f32>(((st.m.q1.x * t5) + (st.m.q1.y * t4)), ((st.m.q1.y * t5) - (st.m.q1.x * t4)), ((st.m.q1.w * t4) + (st.m.q1.z * t5)), ((st.m.q1.w * t5) - (st.m.q1.z * t4)))),
+        Motor(vec4<f32>(((st.m.q0.w * t4) + (st.m.q0.x * t5)), ((st.m.q0.y * t5) + (st.m.q0.z * t4)), ((st.m.q0.z * t5) - (st.m.q0.y * t4)), ((st.m.q0.w * t5) - (st.m.q0.x * t4))), vec4<f32>(((st.m.q1.x * t5) + (st.m.q1.y * t4)), ((st.m.q1.y * t5) - (st.m.q1.x * t4)), ((st.m.q1.w * t4) + (st.m.q1.z * t5)), ((st.m.q1.w * t5) - (st.m.q1.z * t4)))),
         Bivector(vec3<f32>(((t6 * t5) - (t7 * t4)), (-((t6 * t4) + (t7 * t5))), (((st.p.e.z * t5) * t5) + ((st.p.e.z * t4) * t4))), vec3<f32>(((t8 * t5) + (t9 * t4)), ((t9 * t5) - (t8 * t4)), (((st.p.i.z * t5) * t5) + ((st.p.i.z * t4) * t4))))
     );
 }

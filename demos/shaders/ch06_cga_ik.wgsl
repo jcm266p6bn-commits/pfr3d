@@ -174,7 +174,7 @@ fn cga_ik_point_pair_sq_3d(c2: vec3<f32>, rho1: f32, rho2: f32, n: vec3<f32>) ->
 // @NSA.UnlockPointPair & @NSA.CGA2LinkIK: 32-basis CGA point-pair splitting p_+- = (P +- sqrt(P^2)) v^{-1} + automatic boundary clamp
 fn cga_ik_solve_3d(c2: vec3<f32>, l1: f32, l2: f32, n: vec3<f32>, uFallback: vec3<f32>) -> IKResult {
     let t0: f32 = (((c2.x * c2.x) + (c2.y * c2.y)) + (c2.z * c2.z));
-    let b1: bool = (t0 < 0.000001);
+    let b1: bool = (t0 < 1.00000000e-6);
     let t2: f32 = (l1 * l1);
     let t3: f32 = (0.5 * t2);
     let t4: f32 = (0.5 + t3);
