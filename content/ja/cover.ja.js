@@ -47,7 +47,7 @@ window.BookEngine.registerChapter("cover", "ja", [
   "",
   "### 第6部 実装・Haskell ＋ Compute Shader による純粋関数型 3D エンジン",
   "",
-  "* **第15章 BMF 並列パイプラインとタイル型 Compute Shader ラスタライザ**（執筆予定） — 3階層 EDSL＋完全 atomic ゼロ BMF スケルトン（パス融合・Blelloch `scan`・16bit 4パス基数ソート・並列 `expand`）による WGSL 出力、近クリップ固定2スロット圧縮、IEEE 754 厳密反対称エッジ関数3本走査＋$2 \\times 2$ サブサンプル AA（MSAA/SSAA 切替）、2階層 BVH（TLAS/BLAS × 影レイ対 $(\\ell, P_{\\text{hit}})$ の Motor 逆変換）、および局所 CGA プリミティブ統合（ライブデモ `DEMO.Ch15Rast`）。",
+  "* **[第15章 BMF 並列パイプラインとタイル型 Compute Shader ラスタライザ](#ch=part6_ch15)** — 追加公理ゼロ。GPU 単射書込無レース仕様 $\\ker.\\mathrm{addr} = \\mathrm{id}$・パス融合律（`ADD.PassFusion`）・任意長マルチワークグループ階層 Blelloch `exscan`・並列 `compact`・固定 2 スロット近クリップ（四面体体積保存）・二分探索並列 `expand`・転置階層 `exscan` による 4 bit × 4 パス完全 atomic ゼロ並列安定基数ソート・タイル境界抽出、`pinnedAddR` 反対称 $2 \\times 2$ Watertightness・一様相対精度 $\\le 2^{-23}$ のリバース Z・局所 CGA 解析球の同一深度統合、フラット化 2 階層 BVH（TLAS/BLAS × Motor 逆変換影レイ）・1/4 影レイ削減 MSAA/SSAA 切替、および第 14 章 3 層ゲートによる 1px グラフ肉付け許容検証（ライブデモ `DEMO.Ch15Rast`）。",
   "* **第16章 接触多様体グラフ彩色と 4 フェーズ並列物理ランタイム**（執筆予定） — Broadphase・マージン付き OBB Narrowphase、Allegory 競合不在仕様 $K \\cap \\ker.\\chi \\subseteq \\mathrm{id}_{\\mathcal{M}}$ に基づく接触多様体（剛体ペア）単位の決定的並列独立集合彩色と BMF 並列 `scan` バケット化、および WGSL `workgroupUniformLoad`・`storageBarrier()` 単独配置による単一ワークグループ 4 フェーズ Gauss–Seidel サブステップ物理ソルバ（ライブデモ `DEMO.Ch16Phys`）。",
   "* **第17章 余代数 `MSF` による空間リークのない FRP 統合と完成 MVP「The PFR3D Showcase」**（執筆予定） — 素の Haskell による軽量 `MSF` コアとモナド差し替え保存律（`Reader Dt` $\\to$ `ST s` / `IO`）、粗粒度 CPU `MSF` × 細粒度 GPU SoA の粒度分離、および描画・並列物理・CGA-IK・観測 HUD を 60fps で統合稼働させる完成 MVP シーン「The PFR3D Showcase」（ライブデモ `DEMO.Ch17MVP`）。",
   "",

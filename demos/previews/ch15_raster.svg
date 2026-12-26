@@ -1,0 +1,188 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-label="DEMO.Ch15Rast Zero-Atomic BMF Tiled Compute-Shader Rasterizer Preview">
+  <defs>
+    <linearGradient id="ch15-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f5f2ea"/>
+      <stop offset="100%" stop-color="#e4dfd2"/>
+    </linearGradient>
+    <radialGradient id="ch15-sph1" cx="34%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#f5a088"/>
+      <stop offset="45%" stop-color="#d45342"/>
+      <stop offset="100%" stop-color="#6e211b"/>
+    </radialGradient>
+    <radialGradient id="ch15-sph2" cx="32%" cy="28%" r="68%">
+      <stop offset="0%" stop-color="#fae6a0"/>
+      <stop offset="48%" stop-color="#d4a238"/>
+      <stop offset="100%" stop-color="#6a4b10"/>
+    </radialGradient>
+    <radialGradient id="ch15-sph3" cx="32%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#8dd4c0"/>
+      <stop offset="50%" stop-color="#1e8a70"/>
+      <stop offset="100%" stop-color="#0d4235"/>
+    </radialGradient>
+    <clipPath id="ch15-scene"><rect x="28" y="76" width="554" height="322" rx="6"/></clipPath>
+  </defs>
+
+  <!-- Background & Header -->
+  <rect width="960" height="540" fill="#f6f4ee"/>
+  <text x="28" y="36" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#176b5e">DEMO.Ch15Rast</text>
+  <text x="148" y="36" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif" font-size="15.5" font-weight="700" fill="#1d2024">Zero-Atomic BMF Tiled Compute-Shader Rasterizer &amp; Local CGA Spheres</text>
+  <text x="28" y="57" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif" font-size="11.5" fill="#5c626b">6-Stage Compute Pipeline (ZERO atomic, ZERO mat4x4) &#x2014; pinnedAddR Watertightness, Reverse-Z, CGA Spheres &amp; Flat TLAS/BLAS</text>
+
+  <!-- Panel 1 (Main Left): Rasterized Scene + 16x16 Tile Grid + Tri x CGA Penetration -->
+  <rect x="28" y="76" width="554" height="322" rx="6" fill="url(#ch15-bg)" stroke="#cbc5b7" stroke-width="1.2"/>
+  <g clip-path="url(#ch15-scene)">
+    <!-- Perspective subdivided watertight floor -->
+    <polygon points="28,286 582,286 582,398 28,398" fill="#dfd9cb"/>
+    <line x1="28" y1="308" x2="582" y2="308" stroke="#c7c0b0" stroke-width="0.9"/>
+    <line x1="28" y1="336" x2="582" y2="336" stroke="#c7c0b0" stroke-width="0.9"/>
+    <line x1="28" y1="368" x2="582" y2="368" stroke="#c7c0b0" stroke-width="0.9"/>
+    <line x1="185" y1="286" x2="70" y2="398" stroke="#c7c0b0" stroke-width="0.9"/>
+    <line x1="260" y1="286" x2="212" y2="398" stroke="#c7c0b0" stroke-width="0.9"/>
+    <line x1="335" y1="286" x2="368" y2="398" stroke="#c7c0b0" stroke-width="0.9"/>
+    <line x1="410" y1="286" x2="525" y2="398" stroke="#c7c0b0" stroke-width="0.9"/>
+    <!-- Crisp 2-level TLAS/BLAS cast shadows -->
+    <polygon points="146,326 218,308 268,324 190,342" fill="#a9a293" opacity="0.55"/>
+    <polygon points="266,328 380,314 415,342 300,356" fill="#a9a293" opacity="0.55"/>
+    <ellipse cx="216" cy="354" rx="42" ry="12" fill="#a9a293" opacity="0.50"/>
+    <!-- Tall left pillar OBB -->
+    <polygon points="112,166 164,154 198,170 146,182" fill="#e8b366" stroke="#875c1d" stroke-width="1.2"/>
+    <polygon points="112,166 146,182 146,324 112,306" fill="#c98a36" stroke="#875c1d" stroke-width="1.2"/>
+    <polygon points="146,182 198,170 198,308 146,324" fill="#df9f47" stroke="#875c1d" stroke-width="1.2"/>
+    <!-- Stepped pedestal OBBs + hovering metallic CGA sphere -->
+    <polygon points="422,262 492,248 538,266 468,280" fill="#6684ba" stroke="#2c4169" stroke-width="1.1"/>
+    <polygon points="422,262 468,280 468,318 422,298" fill="#426094" stroke="#2c4169" stroke-width="1.1"/>
+    <polygon points="468,280 538,266 538,302 468,318" fill="#5374ad" stroke="#2c4169" stroke-width="1.1"/>
+    <polygon points="442,216 490,204 522,220 474,232" fill="#87b887" stroke="#355c37" stroke-width="1.1"/>
+    <polygon points="442,216 474,232 474,268 442,252" fill="#5d915e" stroke="#355c37" stroke-width="1.1"/>
+    <polygon points="474,232 522,220 522,254 474,268" fill="#71a672" stroke="#355c37" stroke-width="1.1"/>
+    <circle cx="482" cy="158" r="31" fill="url(#ch15-sph2)" stroke="#6a4b10" stroke-width="1.0"/>
+    <!-- Central tumbling OBB pierced by analytic CGA sphere (shared Reverse-Z seam!) -->
+    <polygon points="248,180 318,162 366,198 296,218" fill="#45a69d" stroke="#165953" stroke-width="1.3"/>
+    <polygon points="248,180 296,218 286,312 238,274" fill="#21756e" stroke="#165953" stroke-width="1.3"/>
+    <polygon points="296,218 366,198 356,292 286,312" fill="#2e9188" stroke="#165953" stroke-width="1.3"/>
+    <circle cx="348" cy="246" r="46" fill="url(#ch15-sph1)" stroke="#73221a" stroke-width="1.1"/>
+    <!-- Highlighted smooth Tri x CGA Reverse-Z intersection seam -->
+    <path d="M 308 220 Q 328 244 319 282" fill="none" stroke="#fff4cf" stroke-width="2.1" stroke-dasharray="4 2"/>
+    <!-- Floor-submerged analytic CGA sphere -->
+    <path d="M 176 346 A 34 34 0 0 1 244 346 Z" fill="url(#ch15-sph3)" stroke="#0d4235" stroke-width="1.1"/>
+    <!-- Subtle 16x16 tile grid overlay -->
+    <g stroke="#176b5e" stroke-opacity="0.14" stroke-width="0.7">
+      <line x1="96" y1="76" x2="96" y2="398"/><line x1="164" y1="76" x2="164" y2="398"/>
+      <line x1="232" y1="76" x2="232" y2="398"/><line x1="300" y1="76" x2="300" y2="398"/>
+      <line x1="368" y1="76" x2="368" y2="398"/><line x1="436" y1="76" x2="436" y2="398"/>
+      <line x1="504" y1="76" x2="504" y2="398"/>
+      <line x1="28" y1="140" x2="582" y2="140"/><line x1="28" y1="204" x2="582" y2="204"/>
+      <line x1="28" y1="268" x2="582" y2="268"/><line x1="28" y1="332" x2="582" y2="332"/>
+    </g>
+    <text x="42" y="97" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#176b5e">16&#x00D7;16 Tile Rasterizer: Triangles + Local CGA Analytic Spheres</text>
+    <text x="328" y="158" font-family="ui-monospace, Menlo, monospace" font-size="8.8" font-weight="700" fill="#7a261c">Shared Reverse-Z Seam</text>
+    <text x="328" y="170" font-family="ui-monospace, Menlo, monospace" font-size="8.4" fill="#5c626b">S/V_tet = 1/t_- = f/z_hit</text>
+    <text x="42" y="388" font-family="ui-monospace, Menlo, monospace" font-size="8.8" fill="#0f6e5e">64x64 Haskell 6-stage check: active=49 tri + 2 sph | pairs=149 | MSAA/SSAA rays=0.29</text>
+  </g>
+
+  <!-- Panel 2 (Top-Right): 16x16 Tile Binning Load Heatmap -->
+  <rect x="598" y="76" width="334" height="184" rx="6" fill="#faf8f3" stroke="#cbc5b7" stroke-width="1.2"/>
+  <text x="612" y="97" font-family="ui-monospace, Menlo, monospace" font-size="9.8" font-weight="700" fill="#176b5e">Tile Binning Load Heatmap (k_t = end &#x2212; start)</text>
+    <rect x="612.00" y="112.00" width="27.5" height="19" rx="2" fill="#efece4" stroke="#dcd6c8" stroke-width="0.7"/>
+    <rect x="641.00" y="112.00" width="27.5" height="19" rx="2" fill="#efece4" stroke="#dcd6c8" stroke-width="0.7"/>
+    <rect x="670.00" y="112.00" width="27.5" height="19" rx="2" fill="#c5e1dc" stroke="#dcd6c8" stroke-width="0.7"/><text x="683.75" y="124.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">1</text>
+    <rect x="699.00" y="112.00" width="27.5" height="19" rx="2" fill="#c5e1dc" stroke="#dcd6c8" stroke-width="0.7"/><text x="712.75" y="124.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">2</text>
+    <rect x="728.00" y="112.00" width="27.5" height="19" rx="2" fill="#c5e1dc" stroke="#dcd6c8" stroke-width="0.7"/><text x="741.75" y="124.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">2</text>
+    <rect x="757.00" y="112.00" width="27.5" height="19" rx="2" fill="#c5e1dc" stroke="#dcd6c8" stroke-width="0.7"/><text x="770.75" y="124.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">2</text>
+    <rect x="786.00" y="112.00" width="27.5" height="19" rx="2" fill="#c5e1dc" stroke="#dcd6c8" stroke-width="0.7"/><text x="799.75" y="124.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">1</text>
+    <rect x="815.00" y="112.00" width="27.5" height="19" rx="2" fill="#efece4" stroke="#dcd6c8" stroke-width="0.7"/>
+    <rect x="844.00" y="112.00" width="27.5" height="19" rx="2" fill="#efece4" stroke="#dcd6c8" stroke-width="0.7"/>
+    <rect x="873.00" y="112.00" width="27.5" height="19" rx="2" fill="#efece4" stroke="#dcd6c8" stroke-width="0.7"/>
+    <rect x="612.00" y="132.50" width="27.5" height="19" rx="2" fill="#efece4" stroke="#dcd6c8" stroke-width="0.7"/>
+    <rect x="641.00" y="132.50" width="27.5" height="19" rx="2" fill="#c5e1dc" stroke="#dcd6c8" stroke-width="0.7"/><text x="654.75" y="145.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">2</text>
+    <rect x="670.00" y="132.50" width="27.5" height="19" rx="2" fill="#58aca3" stroke="#dcd6c8" stroke-width="0.7"/><text x="683.75" y="145.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">5</text>
+    <rect x="699.00" y="132.50" width="27.5" height="19" rx="2" fill="#58aca3" stroke="#dcd6c8" stroke-width="0.7"/><text x="712.75" y="145.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">9</text>
+    <rect x="728.00" y="132.50" width="27.5" height="19" rx="2" fill="#e0ad48" stroke="#dcd6c8" stroke-width="0.7"/><text x="741.75" y="145.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#ffffff">12</text>
+    <rect x="757.00" y="132.50" width="27.5" height="19" rx="2" fill="#e0ad48" stroke="#dcd6c8" stroke-width="0.7"/><text x="770.75" y="145.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#ffffff">10</text>
+    <rect x="786.00" y="132.50" width="27.5" height="19" rx="2" fill="#58aca3" stroke="#dcd6c8" stroke-width="0.7"/><text x="799.75" y="145.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">6</text>
+    <rect x="815.00" y="132.50" width="27.5" height="19" rx="2" fill="#c5e1dc" stroke="#dcd6c8" stroke-width="0.7"/><text x="828.75" y="145.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">3</text>
+    <rect x="844.00" y="132.50" width="27.5" height="19" rx="2" fill="#c5e1dc" stroke="#dcd6c8" stroke-width="0.7"/><text x="857.75" y="145.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">1</text>
+    <rect x="873.00" y="132.50" width="27.5" height="19" rx="2" fill="#efece4" stroke="#dcd6c8" stroke-width="0.7"/>
+    <rect x="612.00" y="153.00" width="27.5" height="19" rx="2" fill="#c5e1dc" stroke="#dcd6c8" stroke-width="0.7"/><text x="625.75" y="165.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">1</text>
+    <rect x="641.00" y="153.00" width="27.5" height="19" rx="2" fill="#c5e1dc" stroke="#dcd6c8" stroke-width="0.7"/><text x="654.75" y="165.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">4</text>
+    <rect x="670.00" y="153.00" width="27.5" height="19" rx="2" fill="#e0ad48" stroke="#dcd6c8" stroke-width="0.7"/><text x="683.75" y="165.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#ffffff">11</text>
+    <rect x="699.00" y="153.00" width="27.5" height="19" rx="2" fill="#cf4e3c" stroke="#dcd6c8" stroke-width="0.7"/><text x="712.75" y="165.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#ffffff">18</text>
+    <rect x="728.00" y="153.00" width="27.5" height="19" rx="2" fill="#cf4e3c" stroke="#dcd6c8" stroke-width="0.7"/><text x="741.75" y="165.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#ffffff">22</text>
+    <rect x="757.00" y="153.00" width="27.5" height="19" rx="2" fill="#cf4e3c" stroke="#dcd6c8" stroke-width="0.7"/><text x="770.75" y="165.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#ffffff">19</text>
+    <rect x="786.00" y="153.00" width="27.5" height="19" rx="2" fill="#e0ad48" stroke="#dcd6c8" stroke-width="0.7"/><text x="799.75" y="165.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#ffffff">12</text>
+    <rect x="815.00" y="153.00" width="27.5" height="19" rx="2" fill="#58aca3" stroke="#dcd6c8" stroke-width="0.7"/><text x="828.75" y="165.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">6</text>
+    <rect x="844.00" y="153.00" width="27.5" height="19" rx="2" fill="#c5e1dc" stroke="#dcd6c8" stroke-width="0.7"/><text x="857.75" y="165.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">2</text>
+    <rect x="873.00" y="153.00" width="27.5" height="19" rx="2" fill="#efece4" stroke="#dcd6c8" stroke-width="0.7"/>
+    <rect x="612.00" y="173.50" width="27.5" height="19" rx="2" fill="#c5e1dc" stroke="#dcd6c8" stroke-width="0.7"/><text x="625.75" y="186.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">2</text>
+    <rect x="641.00" y="173.50" width="27.5" height="19" rx="2" fill="#58aca3" stroke="#dcd6c8" stroke-width="0.7"/><text x="654.75" y="186.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">6</text>
+    <rect x="670.00" y="173.50" width="27.5" height="19" rx="2" fill="#e0ad48" stroke="#dcd6c8" stroke-width="0.7"/><text x="683.75" y="186.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#ffffff">13</text>
+    <rect x="699.00" y="173.50" width="27.5" height="19" rx="2" fill="#cf4e3c" stroke="#dcd6c8" stroke-width="0.7"/><text x="712.75" y="186.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#ffffff">19</text>
+    <rect x="728.00" y="173.50" width="27.5" height="19" rx="2" fill="#cf4e3c" stroke="#dcd6c8" stroke-width="0.7"/><text x="741.75" y="186.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#ffffff">24</text>
+    <rect x="757.00" y="173.50" width="27.5" height="19" rx="2" fill="#cf4e3c" stroke="#dcd6c8" stroke-width="0.7"/><text x="770.75" y="186.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#ffffff">21</text>
+    <rect x="786.00" y="173.50" width="27.5" height="19" rx="2" fill="#e0ad48" stroke="#dcd6c8" stroke-width="0.7"/><text x="799.75" y="186.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#ffffff">14</text>
+    <rect x="815.00" y="173.50" width="27.5" height="19" rx="2" fill="#58aca3" stroke="#dcd6c8" stroke-width="0.7"/><text x="828.75" y="186.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">8</text>
+    <rect x="844.00" y="173.50" width="27.5" height="19" rx="2" fill="#c5e1dc" stroke="#dcd6c8" stroke-width="0.7"/><text x="857.75" y="186.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">4</text>
+    <rect x="873.00" y="173.50" width="27.5" height="19" rx="2" fill="#c5e1dc" stroke="#dcd6c8" stroke-width="0.7"/><text x="886.75" y="186.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">1</text>
+    <rect x="612.00" y="194.00" width="27.5" height="19" rx="2" fill="#c5e1dc" stroke="#dcd6c8" stroke-width="0.7"/><text x="625.75" y="206.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">3</text>
+    <rect x="641.00" y="194.00" width="27.5" height="19" rx="2" fill="#58aca3" stroke="#dcd6c8" stroke-width="0.7"/><text x="654.75" y="206.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">6</text>
+    <rect x="670.00" y="194.00" width="27.5" height="19" rx="2" fill="#58aca3" stroke="#dcd6c8" stroke-width="0.7"/><text x="683.75" y="206.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">9</text>
+    <rect x="699.00" y="194.00" width="27.5" height="19" rx="2" fill="#e0ad48" stroke="#dcd6c8" stroke-width="0.7"/><text x="712.75" y="206.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#ffffff">11</text>
+    <rect x="728.00" y="194.00" width="27.5" height="19" rx="2" fill="#e0ad48" stroke="#dcd6c8" stroke-width="0.7"/><text x="741.75" y="206.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#ffffff">13</text>
+    <rect x="757.00" y="194.00" width="27.5" height="19" rx="2" fill="#e0ad48" stroke="#dcd6c8" stroke-width="0.7"/><text x="770.75" y="206.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#ffffff">12</text>
+    <rect x="786.00" y="194.00" width="27.5" height="19" rx="2" fill="#e0ad48" stroke="#dcd6c8" stroke-width="0.7"/><text x="799.75" y="206.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#ffffff">10</text>
+    <rect x="815.00" y="194.00" width="27.5" height="19" rx="2" fill="#58aca3" stroke="#dcd6c8" stroke-width="0.7"/><text x="828.75" y="206.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">8</text>
+    <rect x="844.00" y="194.00" width="27.5" height="19" rx="2" fill="#58aca3" stroke="#dcd6c8" stroke-width="0.7"/><text x="857.75" y="206.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">5</text>
+    <rect x="873.00" y="194.00" width="27.5" height="19" rx="2" fill="#c5e1dc" stroke="#dcd6c8" stroke-width="0.7"/><text x="886.75" y="206.80" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">2</text>
+    <rect x="612.00" y="214.50" width="27.5" height="19" rx="2" fill="#c5e1dc" stroke="#dcd6c8" stroke-width="0.7"/><text x="625.75" y="227.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">2</text>
+    <rect x="641.00" y="214.50" width="27.5" height="19" rx="2" fill="#c5e1dc" stroke="#dcd6c8" stroke-width="0.7"/><text x="654.75" y="227.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">4</text>
+    <rect x="670.00" y="214.50" width="27.5" height="19" rx="2" fill="#58aca3" stroke="#dcd6c8" stroke-width="0.7"/><text x="683.75" y="227.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">6</text>
+    <rect x="699.00" y="214.50" width="27.5" height="19" rx="2" fill="#58aca3" stroke="#dcd6c8" stroke-width="0.7"/><text x="712.75" y="227.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">7</text>
+    <rect x="728.00" y="214.50" width="27.5" height="19" rx="2" fill="#58aca3" stroke="#dcd6c8" stroke-width="0.7"/><text x="741.75" y="227.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">8</text>
+    <rect x="757.00" y="214.50" width="27.5" height="19" rx="2" fill="#58aca3" stroke="#dcd6c8" stroke-width="0.7"/><text x="770.75" y="227.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">8</text>
+    <rect x="786.00" y="214.50" width="27.5" height="19" rx="2" fill="#58aca3" stroke="#dcd6c8" stroke-width="0.7"/><text x="799.75" y="227.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">7</text>
+    <rect x="815.00" y="214.50" width="27.5" height="19" rx="2" fill="#58aca3" stroke="#dcd6c8" stroke-width="0.7"/><text x="828.75" y="227.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">5</text>
+    <rect x="844.00" y="214.50" width="27.5" height="19" rx="2" fill="#c5e1dc" stroke="#dcd6c8" stroke-width="0.7"/><text x="857.75" y="227.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">4</text>
+    <rect x="873.00" y="214.50" width="27.5" height="19" rx="2" fill="#c5e1dc" stroke="#dcd6c8" stroke-width="0.7"/><text x="886.75" y="227.30" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#2a3038">2</text>
+  <text x="612" y="250" font-family="ui-monospace, Menlo, monospace" font-size="8.4" fill="#5c626b">Empty tiles (k=0): 0 work | Workgroup cache: 3,720 B &lt; 16 KB</text>
+
+  <!-- Panel 3 (Mid-Right): Reverse-Z Precision & 3-Layer Verification Gate -->
+  <rect x="598" y="272" width="334" height="126" rx="6" fill="#faf8f3" stroke="#cbc5b7" stroke-width="1.2"/>
+  <text x="612" y="292" font-family="ui-monospace, Menlo, monospace" font-size="9.8" font-weight="700" fill="#176b5e">Reverse-Z Precision &amp; Ch.14 3-Layer Gate</text>
+  <text x="612" y="313" font-family="ui-monospace, Menlo, monospace" font-size="8.9" fill="#232830">z = 500 (z_near=0.1, z_far=1000):</text>
+  <text x="612" y="330" font-family="ui-monospace, Menlo, monospace" font-size="8.9" fill="#0f6e5e">&#x2022; PGA Reverse-Z: &#x0394;z = 5.8e-5 (&#x2264; 2&#x207B;&#x00B2;&#x00B3; z)</text>
+  <text x="612" y="347" font-family="ui-monospace, Menlo, monospace" font-size="8.9" fill="#b83a2c">&#x2022; Std [0,1] Z:   &#x0394;z = 1.5e-1 (2562&#x00D7; coarser)</text>
+  <text x="612" y="368" font-family="ui-monospace, Menlo, monospace" font-size="8.6" fill="#176b5e">&#x2713; atomic: 0  &#x2713; mat4x4: 0  &#x2713; 0 cracks  &#x2713; 1px env</text>
+  <text x="612" y="385" font-family="ui-monospace, Menlo, monospace" font-size="8.4" fill="#5c626b">60fps default: 2&#x00D7;2 MSAA (1/4 BVH shadow rays) vs SSAA</text>
+
+  <!-- Bottom Pipeline Bar: 6 Zero-Atomic BMF Compute Stages -->
+  <rect x="28.00" y="416" width="141" height="66" rx="5" fill="#faf8f3" stroke="#bdb6a6" stroke-width="1.1"/>
+  <text x="38.00" y="434" font-family="ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#176b5e">Stage 1</text>
+  <text x="38.00" y="450" font-family="ui-monospace, Menlo, monospace" font-size="9.8" font-weight="700" fill="#1e2329">geometry_setup</text>
+  <text x="38.00" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="8.4" fill="#5a606a">2-slot clip + pinnedAddR</text>
+  <line x1="169.00" y1="449" x2="180.50" y2="449" stroke="#176b5e" stroke-width="1.4"/>
+  <rect x="180.50" y="416" width="141" height="66" rx="5" fill="#faf8f3" stroke="#bdb6a6" stroke-width="1.1"/>
+  <text x="190.50" y="434" font-family="ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#176b5e">Stage 2</text>
+  <text x="190.50" y="450" font-family="ui-monospace, Menlo, monospace" font-size="9.8" font-weight="700" fill="#1e2329">hier_exscan</text>
+  <text x="190.50" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="8.4" fill="#5a606a">Blelloch B=512 (atomic 0)</text>
+  <line x1="321.50" y1="449" x2="333.00" y2="449" stroke="#176b5e" stroke-width="1.4"/>
+  <rect x="333.00" y="416" width="141" height="66" rx="5" fill="#faf8f3" stroke="#bdb6a6" stroke-width="1.1"/>
+  <text x="343.00" y="434" font-family="ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#176b5e">Stage 3</text>
+  <text x="343.00" y="450" font-family="ui-monospace, Menlo, monospace" font-size="9.8" font-weight="700" fill="#1e2329">par_expand</text>
+  <text x="343.00" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="8.4" fill="#5a606a">O(log M) binary search</text>
+  <line x1="474.00" y1="449" x2="485.50" y2="449" stroke="#176b5e" stroke-width="1.4"/>
+  <rect x="485.50" y="416" width="141" height="66" rx="5" fill="#faf8f3" stroke="#bdb6a6" stroke-width="1.1"/>
+  <text x="495.50" y="434" font-family="ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#176b5e">Stage 4</text>
+  <text x="495.50" y="450" font-family="ui-monospace, Menlo, monospace" font-size="9.8" font-weight="700" fill="#1e2329">radix_sort x4</text>
+  <text x="495.50" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="8.4" fill="#5a606a">transposed 16-bin scan</text>
+  <line x1="626.50" y1="449" x2="638.00" y2="449" stroke="#176b5e" stroke-width="1.4"/>
+  <rect x="638.00" y="416" width="141" height="66" rx="5" fill="#faf8f3" stroke="#bdb6a6" stroke-width="1.1"/>
+  <text x="648.00" y="434" font-family="ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#176b5e">Stage 5</text>
+  <text x="648.00" y="450" font-family="ui-monospace, Menlo, monospace" font-size="9.8" font-weight="700" fill="#1e2329">tile_ranges</text>
+  <text x="648.00" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="8.4" fill="#5a606a">adjacent diff (ker=id)</text>
+  <line x1="779.00" y1="449" x2="790.50" y2="449" stroke="#176b5e" stroke-width="1.4"/>
+  <rect x="790.50" y="416" width="141" height="66" rx="5" fill="#faf8f3" stroke="#bdb6a6" stroke-width="1.1"/>
+  <text x="800.50" y="434" font-family="ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#176b5e">Stage 6</text>
+  <text x="800.50" y="450" font-family="ui-monospace, Menlo, monospace" font-size="9.8" font-weight="700" fill="#1e2329">tile_raster</text>
+  <text x="800.50" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="8.4" fill="#5a606a">16x16 / 3,720 B / 2x2</text>
+  <text x="28" y="516" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#5c626b">Single Source of Truth: Pfr3d.GPU.BMF + Pfr3d.Render.TileRaster &#x2192; ch15_raster.wgsl (Click "Launch Demo" on HTTPS/localhost)</text>
+</svg>

@@ -4588,6 +4588,821 @@
     };
   });
 
+  /* ========================================================================
+     DEMO.Ch15Rast — Zero-Atomic 6-Stage BMF Tiled Compute-Shader Rasterizer
+     (Stage 0: PGA Scene + Flat TLAS/BLAS; Stage 1: Fused 2-Slot Near Clip +
+      pinnedAddR Edge Coeffs + CGA Sphere Tangent-Cone AABB; Stage 2: Blelloch
+      exscan + Indirect Prep; Stage 3: O(log M) Binary-Search ParExpand;
+      Stage 4: Zero-Atomic 4-bit x 4-Pass Transposed Radix Sort + 3-Phase
+      HierScan; Stage 5: Adjacent-Diff Tile Ranges + Reduction Telemetry;
+      Stage 6: 16x16 Tile Rasterizer with workgroupUniformLoad, 3,720B cache,
+      Shared Reverse-Z Tri x CGA Spheres, Flat TLAS Shadows & MSAA/SSAA)
+     (Zero PGA/raster math in JS; all 6 stages compiled from Haskell EDSL)
+     ======================================================================== */
+  registerDemo("DEMO.Ch15Rast", async function createCh15RastDemo(ctx) {
+    const {
+      canvas,
+      hud,
+      actions,
+      device,
+      wgsl,
+      langPack,
+      resizeCanvasCapped: capSize,
+      createCoarseLoop: makeLoop,
+      stopToPreview
+    } = ctx;
+
+    const ja = isJapaneseLang(langPack);
+    const context = canvas.getContext("webgpu");
+    if (!context) throw new Error("Failed to acquire WebGPU canvas context.");
+    const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
+    context.configure({
+      device,
+      format: canvasFormat,
+      alphaMode: "opaque"
+    });
+
+    const shaderModule = device.createShaderModule({
+      label: "DEMO.Ch15Rast (Zero-Atomic 6-Stage BMF Tiled Rasterizer WGSL)",
+      code: wgsl
+    });
+
+    const compInfo = await shaderModule.getCompilationInfo();
+    const errors = compInfo.messages.filter((m) => m.type === "error");
+    if (errors.length > 0) {
+      throw new Error("WGSL compilation error: " + errors.map((e) => `L${e.lineNum}: ${e.message}`).join("; "));
+    }
+
+    function mkCompute(entryPoint) {
+      return device.createComputePipeline({
+        label: "ch15_" + entryPoint,
+        layout: "auto",
+        compute: { module: shaderModule, entryPoint }
+      });
+    }
+
+    const pipeS0  = mkCompute("stage0_scene_tlas");
+    const pipeS1  = mkCompute("stage1_geometry_setup");
+    const pipeS2  = mkCompute("stage2_scan_slots");
+    const pipeS3  = mkCompute("stage3_par_expand");
+    const pipeS4a = mkCompute("stage4a_radix_hist");
+    const pipeS4b = mkCompute("stage4b_scan_blocks");
+    const pipeS4c = mkCompute("stage4c_scan_sums");
+    const pipeS4d = mkCompute("stage4d_add_offsets");
+    const pipeS4e = mkCompute("stage4e_radix_scatter");
+    const pipeS5a = mkCompute("stage5a_clear_ranges");
+    const pipeS5b = mkCompute("stage5b_tile_ranges");
+    const pipeS5c = mkCompute("stage5c_telemetry_stats");
+    const pipeS6  = mkCompute("stage6_tile_raster_shade");
+
+    const blitPipeline = device.createRenderPipeline({
+      label: "ch15_fs_blit",
+      layout: "auto",
+      vertex: { module: shaderModule, entryPoint: "vs_fullscreen" },
+      fragment: {
+        module: shaderModule,
+        entryPoint: "fs_blit",
+        targets: [{ format: canvasFormat }]
+      },
+      primitive: { topology: "triangle-list" }
+    });
+
+    // Fixed scene & pipeline capacity constants (matching Ch15Rast.hs ABI)
+    const NUM_TRIS      = 200;
+    const NUM_SPHERES   = 5;
+    const NUM_TRI_SLOTS = 2 * NUM_TRIS; // 400
+    const TOTAL_SLOTS   = NUM_TRI_SLOTS + NUM_SPHERES; // 405
+    const MAX_PAIRS     = 131072; // 128K pairs (512 KB per ping-pong u32 buffer)
+    const MAX_RADIX_G   = MAX_PAIRS / 256; // 512 workgroups
+    const MAX_HIST_LEN  = 16 * MAX_RADIX_G; // 8,192 u32
+    const MAX_TILES     = 16384; // covers > 1920x1920 at 16x16 tiles
+
+    // Uniform buffer (FrameParams = 20 words = 80 B)
+    const paramsBufRaw = new ArrayBuffer(80);
+    const paramsU32    = new Uint32Array(paramsBufRaw);
+    const paramsF32    = new Float32Array(paramsBufRaw);
+    const paramsBuf    = device.createBuffer({
+      label: "ch15_FrameParams",
+      size: 80,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+    });
+
+    // 4 static RadixPassUniform buffers (bitShift = 16, 20, 24, 28)
+    const passUniformBufs = [16, 20, 24, 28].map((shift, idx) => {
+      const b = device.createBuffer({
+        label: "ch15_RadixPass_" + idx,
+        size: 16,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+      });
+      device.queue.writeBuffer(b, 0, new Uint32Array([shift, 0, 0, 0]));
+      return b;
+    });
+
+    // Disjoint-R/W storage buffers
+    const sceneBuf = device.createBuffer({
+      label: "ch15_SceneData",
+      size: 2432,
+      usage: GPUBufferUsage.STORAGE
+    });
+    const triSlotsBuf = device.createBuffer({
+      label: "ch15_TriSlots",
+      size: NUM_TRI_SLOTS * 112,
+      usage: GPUBufferUsage.STORAGE
+    });
+    const sphSlotsBuf = device.createBuffer({
+      label: "ch15_SphSlots",
+      size: 8 * 48,
+      usage: GPUBufferUsage.STORAGE
+    });
+    const slotCountsBuf = device.createBuffer({
+      label: "ch15_SlotCounts",
+      size: 512 * 4,
+      usage: GPUBufferUsage.STORAGE
+    });
+    const slotOffsetsBuf = device.createBuffer({
+      label: "ch15_SlotOffsets",
+      size: 516 * 4,
+      usage: GPUBufferUsage.STORAGE
+    });
+    const pipeMetaBuf = device.createBuffer({
+      label: "ch15_PipeMeta",
+      size: 64,
+      usage: GPUBufferUsage.STORAGE
+    });
+    const indirectBuf = device.createBuffer({
+      label: "ch15_IndirectArgs",
+      size: 64,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT
+    });
+    const pairKeysA = device.createBuffer({
+      label: "ch15_PairKeysA",
+      size: MAX_PAIRS * 4,
+      usage: GPUBufferUsage.STORAGE
+    });
+    const pairKeysB = device.createBuffer({
+      label: "ch15_PairKeysB",
+      size: MAX_PAIRS * 4,
+      usage: GPUBufferUsage.STORAGE
+    });
+    const localRanksBuf = device.createBuffer({
+      label: "ch15_LocalRanks",
+      size: MAX_PAIRS * 4,
+      usage: GPUBufferUsage.STORAGE
+    });
+    const blockCountsBuf = device.createBuffer({
+      label: "ch15_BlockCounts",
+      size: MAX_HIST_LEN * 4,
+      usage: GPUBufferUsage.STORAGE
+    });
+    const blockLocalScanBuf = device.createBuffer({
+      label: "ch15_BlockLocalScan",
+      size: MAX_HIST_LEN * 4,
+      usage: GPUBufferUsage.STORAGE
+    });
+    const blockOffsetsBuf = device.createBuffer({
+      label: "ch15_BlockOffsets",
+      size: MAX_HIST_LEN * 4,
+      usage: GPUBufferUsage.STORAGE
+    });
+    const histSumsBuf = device.createBuffer({
+      label: "ch15_HistSums",
+      size: 512 * 4,
+      usage: GPUBufferUsage.STORAGE
+    });
+    const histOffsBuf = device.createBuffer({
+      label: "ch15_HistOffs",
+      size: 512 * 4,
+      usage: GPUBufferUsage.STORAGE
+    });
+    const tileRangesBuf = device.createBuffer({
+      label: "ch15_TileRanges",
+      size: MAX_TILES * 8,
+      usage: GPUBufferUsage.STORAGE
+    });
+    const telemetryBuf = device.createBuffer({
+      label: "ch15_Telemetry",
+      size: 64,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC
+    });
+    const readbackBuf = device.createBuffer({
+      label: "ch15_TelemetryReadback",
+      size: 64,
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
+    });
+
+    function mkBG(pipeline, bufs) {
+      return device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: bufs.map((buffer, binding) => ({ binding, resource: { buffer } }))
+      });
+    }
+
+    // Pre-built static bind groups for Stages 0..5
+    const bgS0  = mkBG(pipeS0,  [paramsBuf, sceneBuf]);
+    const bgS1  = mkBG(pipeS1,  [paramsBuf, sceneBuf, triSlotsBuf, sphSlotsBuf, slotCountsBuf]);
+    const bgS2  = mkBG(pipeS2,  [paramsBuf, slotCountsBuf, slotOffsetsBuf, pipeMetaBuf, indirectBuf]);
+    const bgS3  = mkBG(pipeS3,  [paramsBuf, slotOffsetsBuf, triSlotsBuf, sphSlotsBuf, pipeMetaBuf, pairKeysA]);
+    const bgS4b = mkBG(pipeS4b, [blockCountsBuf, pipeMetaBuf, blockLocalScanBuf, histSumsBuf]);
+    const bgS4c = mkBG(pipeS4c, [histSumsBuf, pipeMetaBuf, histOffsBuf]);
+    const bgS4d = mkBG(pipeS4d, [blockLocalScanBuf, histOffsBuf, pipeMetaBuf, blockOffsetsBuf]);
+    const bgS4Passes = [0, 1, 2, 3].map((pIdx) => {
+      const kIn  = (pIdx % 2 === 0) ? pairKeysA : pairKeysB;
+      const kOut = (pIdx % 2 === 0) ? pairKeysB : pairKeysA;
+      return {
+        bg4a: mkBG(pipeS4a, [passUniformBufs[pIdx], kIn, pipeMetaBuf, blockCountsBuf, localRanksBuf]),
+        bg4e: mkBG(pipeS4e, [passUniformBufs[pIdx], kIn, blockOffsetsBuf, localRanksBuf, pipeMetaBuf, kOut])
+      };
+    });
+    const bgS5a = mkBG(pipeS5a, [paramsBuf, tileRangesBuf]);
+    const bgS5b = mkBG(pipeS5b, [pairKeysA, pipeMetaBuf, tileRangesBuf]);
+    const bgS5c = mkBG(pipeS5c, [paramsBuf, tileRangesBuf, pipeMetaBuf, telemetryBuf]);
+
+    // Dynamic pixel output buffer (resized cleanly to physical canvas dimensions)
+    let outPixelsBuf = null;
+    let outPixelsCap = 0;
+    let bgS6 = null;
+    let bgBlit = null;
+
+    function ensureOutPixels(w, h) {
+      const needed = Math.max(4, w * h * 4);
+      if (outPixelsBuf && needed <= outPixelsCap) return;
+      if (outPixelsBuf) {
+        try { outPixelsBuf.destroy(); } catch (_) {}
+      }
+      outPixelsCap = needed;
+      outPixelsBuf = device.createBuffer({
+        label: "ch15_OutPixels",
+        size: outPixelsCap,
+        usage: GPUBufferUsage.STORAGE
+      });
+      bgS6 = mkBG(pipeS6, [paramsBuf, sceneBuf, triSlotsBuf, sphSlotsBuf, pairKeysA, tileRangesBuf, outPixelsBuf]);
+      bgBlit = mkBG(blitPipeline, [paramsBuf, outPixelsBuf]);
+    }
+
+    const YAW_WRAP = 3.182597878; // 16 * tan(pi/16) seamless 360-deg wrap for cayley_4step_y
+    const DEFAULT_STATE = {
+      displayMode: 0,     // 0=GGX+BVH Shadows, 1=Tile Heatmap, 2=Reverse-Z, 3=Watertight 2-Slot
+      aaMode: 0,          // 0=2x2 MSAA (default), 1=2x2 Pure SSAA, 2=1x1
+      zNear: 0.40,        // Near clip plane z_near
+      lightYaw: 0.62,     // Point light azimuth
+      showTileGrid: false,
+      showShadows: true,
+      showSpheres: true,
+      camYaw: 0.36,
+      camPitch: -0.34,
+      camDist: 5.55,
+      focal: 2.05,
+      simTime: 0.0,
+      running: true
+    };
+    const state = Object.assign({}, DEFAULT_STATE);
+
+    let destroyed = false;
+    let loop = null;
+    let readbackInFlight = false;
+    let readbackDirty = true;
+    let lastReadbackMs = 0;
+    let telemetryEl = null;
+    let lastTelemetryHtml = "";
+
+    function updateTelemetry(u32) {
+      if (!telemetryEl || destroyed) return;
+      const rawPairs   = u32[0];
+      const clampPairs = u32[1];
+      const overflow   = u32[2] !== 0;
+      const actTri     = u32[3];
+      const actSph     = u32[4];
+      const split2     = u32[5];
+      const maxLoad    = u32[6];
+      const nonEmpty   = u32[7];
+      const totTiles   = Math.max(1, u32[8]);
+      const sumLoad    = u32[9];
+      const bruteOps   = (actTri + actSph) * totTiles;
+      const speedup    = clampPairs > 0 ? (bruteOps / clampPairs) : 0;
+      const ovfBadge   = overflow
+        ? `<strong style="color:#c93226">OVERFLOW (${rawPairs}&gt;${MAX_PAIRS})</strong>`
+        : `<strong style="color:#0f6e5e">${clampPairs.toLocaleString()}</strong>`;
+      const splitCol   = split2 > 0 ? "#c2441e" : "#0f6e5e";
+
+      const html =
+        `<span class="demo-telemetry-item">${ja ? "有効スロット" : "Slots"}: <strong>${actTri}</strong>/${NUM_TRI_SLOTS} ` +
+        `(<strong style="color:${splitCol}">2-slot=${split2}</strong>) + <strong>${actSph}</strong>/${NUM_SPHERES} CGA</span> ` +
+        `<span class="demo-telemetry-item">${ja ? "展開ペア" : "Pairs"} P = ${ovfBadge} (Σk=${sumLoad})</span> ` +
+        `<span class="demo-telemetry-item">${ja ? "最大タイル負荷" : "Max Tile"} k<sub>max</sub> = <strong>${maxLoad}</strong></span> ` +
+        `<span class="demo-telemetry-item">${ja ? "非空タイル" : "Active Tiles"}: <strong>${nonEmpty}</strong>/${totTiles}</span> ` +
+        `<span class="demo-telemetry-item">${ja ? "総当たり比" : "Culling"}: <strong>${speedup.toFixed(1)}×</strong></span> ` +
+        `<span class="demo-telemetry-item" style="color:#0f6e5e"><strong>atomic: 0 | mat4x4: 0 | ShMem: 3,720 B</strong></span>`;
+
+      if (html !== lastTelemetryHtml) {
+        lastTelemetryHtml = html;
+        telemetryEl.innerHTML = html;
+      }
+    }
+
+    function renderFrame(dt) {
+      if (destroyed) return;
+      const { width, height } = capSize(canvas);
+      const tilesX   = Math.ceil(width / 16);
+      const tilesY   = Math.ceil(height / 16);
+      const numTiles = tilesX * tilesY;
+      ensureOutPixels(width, height);
+
+      if (dt > 0 && state.running) {
+        state.simTime += dt;
+      }
+
+      const flags =
+        (state.showTileGrid ? 1 : 0) |
+        (state.showShadows  ? 2 : 0) |
+        (state.showSpheres  ? 4 : 0) |
+        (state.running      ? 8 : 0);
+
+      paramsU32[0]  = width;
+      paramsU32[1]  = height;
+      paramsU32[2]  = tilesX;
+      paramsU32[3]  = tilesY;
+      paramsU32[4]  = NUM_TRIS;
+      paramsU32[5]  = NUM_SPHERES;
+      paramsU32[6]  = NUM_TRI_SLOTS;
+      paramsU32[7]  = TOTAL_SLOTS;
+      paramsU32[8]  = state.displayMode;
+      paramsU32[9]  = state.aaMode;
+      paramsU32[10] = MAX_PAIRS;
+      paramsU32[11] = flags;
+      paramsF32[12] = state.zNear;
+      paramsF32[13] = state.focal;
+      paramsF32[14] = state.simTime;
+      paramsF32[15] = state.camYaw;
+      paramsF32[16] = state.camPitch;
+      paramsF32[17] = state.camDist;
+      paramsF32[18] = state.lightYaw;
+      paramsF32[19] = 0.006;
+
+      device.queue.writeBuffer(paramsBuf, 0, paramsBufRaw);
+
+      const encoder = device.createCommandEncoder();
+      const cpass = encoder.beginComputePass();
+
+      // Stage 0: PGA Scene Motors + Preorder Flat TLAS/BLAS (11 bodies, 21 nodes)
+      cpass.setPipeline(pipeS0);
+      cpass.setBindGroup(0, bgS0);
+      cpass.dispatchWorkgroups(1);
+
+      // Stage 1: Fused Geometry Setup (@ADD.PassFusion(3), fixed 2-slot clip + CGA AABB)
+      cpass.setPipeline(pipeS1);
+      cpass.setBindGroup(0, bgS1);
+      cpass.dispatchWorkgroups(Math.ceil((NUM_TRIS + NUM_SPHERES) / 64));
+
+      // Stage 2: Blelloch Exclusive Scan on SlotTileCounts + Indirect Dispatch Prep
+      cpass.setPipeline(pipeS2);
+      cpass.setBindGroup(0, bgS2);
+      cpass.dispatchWorkgroups(1);
+
+      // Stage 3: Load-Balanced O(log M) Binary-Search Parallel Expand (@GPU.ParExpand)
+      cpass.setPipeline(pipeS3);
+      cpass.setBindGroup(0, bgS3);
+      cpass.dispatchWorkgroupsIndirect(indirectBuf, 0);
+
+      // Stage 4: Zero-Atomic 4-bit x 4-Pass Transposed Parallel Stable Radix Sort (@GPU.RadixSort)
+      for (let b = 0; b < 4; b++) {
+        cpass.setPipeline(pipeS4a);
+        cpass.setBindGroup(0, bgS4Passes[b].bg4a);
+        cpass.dispatchWorkgroupsIndirect(indirectBuf, 16);
+
+        cpass.setPipeline(pipeS4b);
+        cpass.setBindGroup(0, bgS4b);
+        cpass.dispatchWorkgroupsIndirect(indirectBuf, 32);
+
+        cpass.setPipeline(pipeS4c);
+        cpass.setBindGroup(0, bgS4c);
+        cpass.dispatchWorkgroups(1);
+
+        cpass.setPipeline(pipeS4d);
+        cpass.setBindGroup(0, bgS4d);
+        cpass.dispatchWorkgroupsIndirect(indirectBuf, 32);
+
+        cpass.setPipeline(pipeS4e);
+        cpass.setBindGroup(0, bgS4Passes[b].bg4e);
+        cpass.dispatchWorkgroupsIndirect(indirectBuf, 16);
+      }
+
+      // Stage 5: Clear Tile Ranges + Adjacent-Diff Extraction + Zero-Atomic Telemetry Reduction
+      cpass.setPipeline(pipeS5a);
+      cpass.setBindGroup(0, bgS5a);
+      cpass.dispatchWorkgroups(Math.ceil(numTiles / 256));
+
+      cpass.setPipeline(pipeS5b);
+      cpass.setBindGroup(0, bgS5b);
+      cpass.dispatchWorkgroupsIndirect(indirectBuf, 48);
+
+      cpass.setPipeline(pipeS5c);
+      cpass.setBindGroup(0, bgS5c);
+      cpass.dispatchWorkgroups(1);
+
+      // Stage 6: 16x16 Tiled Rasterizer (pinnedAddR 2x2 + CGA Spheres + Flat TLAS + MSAA/SSAA)
+      cpass.setPipeline(pipeS6);
+      cpass.setBindGroup(0, bgS6);
+      cpass.dispatchWorkgroups(tilesX, tilesY, 1);
+
+      cpass.end();
+
+      // Periodic async telemetry readback (64 B)
+      const nowMs = (typeof performance !== "undefined" ? performance.now() : Date.now());
+      const wantReadback = !readbackInFlight && (readbackDirty || (nowMs - lastReadbackMs >= 160));
+      if (wantReadback) {
+        readbackInFlight = true;
+        readbackDirty = false;
+        lastReadbackMs = nowMs;
+        encoder.copyBufferToBuffer(telemetryBuf, 0, readbackBuf, 0, 64);
+      }
+
+      // Present compute-rasterized pixel buffer to swapchain
+      const view = context.getCurrentTexture().createView();
+      const rpass = encoder.beginRenderPass({
+        colorAttachments: [{
+          view,
+          loadOp: "clear",
+          storeOp: "store",
+          clearValue: { r: 0.94, g: 0.93, b: 0.89, a: 1.0 }
+        }]
+      });
+      rpass.setPipeline(blitPipeline);
+      rpass.setBindGroup(0, bgBlit);
+      rpass.draw(3);
+      rpass.end();
+
+      device.queue.submit([encoder.finish()]);
+
+      if (wantReadback) {
+        readbackBuf.mapAsync(GPUMapMode.READ).then(() => {
+          if (destroyed) {
+            try { readbackBuf.unmap(); } catch (_) {}
+            readbackInFlight = false;
+            return;
+          }
+          const copy = new Uint32Array(readbackBuf.getMappedRange().slice(0));
+          readbackBuf.unmap();
+          readbackInFlight = false;
+          updateTelemetry(copy);
+          if (readbackDirty && !state.running && !destroyed) {
+            renderFrame(0);
+          }
+        }).catch(() => {
+          readbackInFlight = false;
+        });
+      }
+    }
+
+    // Header action buttons
+    actions.innerHTML = "";
+    const pauseBtn = document.createElement("button");
+    pauseBtn.type = "button";
+    pauseBtn.className = "pbtn";
+    pauseBtn.textContent = langPack.demoPause;
+
+    const resetBtn = document.createElement("button");
+    resetBtn.type = "button";
+    resetBtn.className = "pbtn";
+    resetBtn.textContent = langPack.demoReset;
+
+    const stopBtn = document.createElement("button");
+    stopBtn.type = "button";
+    stopBtn.className = "pbtn";
+    stopBtn.textContent = langPack.demoStop;
+
+    actions.appendChild(pauseBtn);
+    actions.appendChild(resetBtn);
+    actions.appendChild(stopBtn);
+
+    // Interactive HUD
+    hud.innerHTML = "";
+    hud.classList.remove("step-hidden");
+    canvas.style.cursor = "grab";
+
+    function triggerRender() {
+      readbackDirty = true;
+      if (!state.running) renderFrame(0);
+    }
+
+    function addSlider(labelText, min, max, step, initVal, fmtFn, onChange) {
+      const wrap = document.createElement("label");
+      wrap.className = "demo-ctrl";
+      const lbl = document.createElement("span");
+      lbl.className = "demo-ctrl-label";
+      lbl.textContent = labelText;
+      const input = document.createElement("input");
+      input.type = "range";
+      input.className = "demo-range";
+      input.min = String(min);
+      input.max = String(max);
+      input.step = String(step);
+      input.value = String(initVal);
+      const val = document.createElement("span");
+      val.className = "demo-ctrl-val";
+      val.textContent = fmtFn(initVal);
+      input.addEventListener("input", () => {
+        const v = parseFloat(input.value);
+        val.textContent = fmtFn(v);
+        onChange(v);
+      });
+      wrap.appendChild(lbl);
+      wrap.appendChild(input);
+      wrap.appendChild(val);
+      hud.appendChild(wrap);
+      return {
+        wrap,
+        input,
+        set(v) {
+          input.value = String(v);
+          val.textContent = fmtFn(v);
+        }
+      };
+    }
+
+    function addCheck(labelText, initChecked, onChange) {
+      const wrap = document.createElement("label");
+      wrap.className = "demo-ctrl demo-ctrl-check";
+      const chk = document.createElement("input");
+      chk.type = "checkbox";
+      chk.checked = initChecked;
+      chk.addEventListener("change", () => onChange(chk.checked));
+      const lbl = document.createElement("span");
+      lbl.textContent = labelText;
+      wrap.appendChild(chk);
+      wrap.appendChild(lbl);
+      hud.appendChild(wrap);
+      return { input: chk, wrap };
+    }
+
+    // 1. Display Mode Switcher (4 modes)
+    const modeGroup = document.createElement("div");
+    modeGroup.className = "demo-mode-group";
+    const modeLabels = ja
+      ? ["① GGX＋BVH影", "② タイル負荷ヒートマップ", "③ リバースZ＆CGA貫通", "④ 共有辺＆2スロット近クリップ"]
+      : ["1. GGX + BVH Shadows", "2. Tile Load Heatmap", "3. Reverse-Z & Tri×CGA", "4. Watertight & 2-Slot Clip"];
+    const modeBtns = modeLabels.map((txt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (idx === state.displayMode ? " active" : "");
+      btn.textContent = txt;
+      btn.addEventListener("click", () => {
+        state.displayMode = idx;
+        syncControls();
+        triggerRender();
+      });
+      modeGroup.appendChild(btn);
+      return btn;
+    });
+    hud.appendChild(modeGroup);
+
+    // 2. AA Mode Switcher (MSAA vs Pure SSAA vs 1x1)
+    const aaGroup = document.createElement("div");
+    aaGroup.className = "demo-mode-group";
+    const aaLabels = ja
+      ? ["2×2 MSAA (既定: 1/4影レイ)", "2×2 純粋SSAA (4影レイ)", "1×1 (AAなし)"]
+      : ["2×2 MSAA (1/4 Shadow Rays)", "2×2 Pure SSAA (4 Shadow Rays)", "1×1 (No AA)"];
+    const aaBtns = aaLabels.map((txt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (idx === state.aaMode ? " active" : "");
+      btn.textContent = txt;
+      btn.addEventListener("click", () => {
+        state.aaMode = idx;
+        syncControls();
+        triggerRender();
+      });
+      aaGroup.appendChild(btn);
+      return btn;
+    });
+    hud.appendChild(aaGroup);
+
+    // 3. Interactive Sliders
+    const zNearSlider = addSlider(
+      ja ? "近クリップ z_near" : "Near Clip z_near",
+      0.20, 4.80, 0.05, state.zNear,
+      (v) => Number(v).toFixed(2),
+      (v) => { state.zNear = v; syncControls(); triggerRender(); }
+    );
+    const lightSlider = addSlider(
+      ja ? "光源方位 φ_L" : "Light Azimuth φ_L",
+      -3.14, 3.14, 0.05, state.lightYaw,
+      (v) => `${Math.round(v * 180 / Math.PI)}°`,
+      (v) => { state.lightYaw = v; triggerRender(); }
+    );
+
+    // 4. Checkboxes
+    const gridCtrl = addCheck(ja ? "16×16 タイル格子" : "16×16 Tile Grid", state.showTileGrid, (v) => {
+      state.showTileGrid = v;
+      triggerRender();
+    });
+    const shdCtrl = addCheck(ja ? "2階層BVH影レイ" : "2-Level BVH Shadows", state.showShadows, (v) => {
+      state.showShadows = v;
+      triggerRender();
+    });
+    const sphCtrl = addCheck(ja ? "局所CGA解析球" : "Local CGA Spheres", state.showSpheres, (v) => {
+      state.showSpheres = v;
+      triggerRender();
+    });
+
+    // 5. Pedagogical Presets
+    const presetGroup = document.createElement("div");
+    presetGroup.className = "demo-mode-group";
+    function addPreset(labelText, applyFn) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn";
+      btn.textContent = labelText;
+      btn.addEventListener("click", () => {
+        applyFn();
+        syncControls();
+        triggerRender();
+      });
+      presetGroup.appendChild(btn);
+      return btn;
+    }
+    const pShowcase = addPreset(ja ? "標準ショーケース" : "Showcase", () => {
+      state.displayMode = 0; state.aaMode = 0; state.zNear = 0.40;
+      state.showTileGrid = false; state.showShadows = true; state.showSpheres = true;
+    });
+    const pClip2 = addPreset(ja ? "近クリップ2スロット分割" : "Near-Clip 2-Slot Split", () => {
+      state.displayMode = 3; state.zNear = 3.15;
+      state.showTileGrid = false; state.showSpheres = true;
+    });
+    const pHeatmap = addPreset(ja ? "タイル負荷ヒートマップ" : "Tile Load Heatmap", () => {
+      state.displayMode = 1; state.zNear = 0.40; state.showSpheres = true;
+    });
+    const pRevZ = addPreset(ja ? "リバースZ (Tri×CGA貫通)" : "Reverse-Z (Tri×CGA)", () => {
+      state.displayMode = 2; state.zNear = 0.40; state.showSpheres = true;
+    });
+    hud.appendChild(presetGroup);
+
+    // 6. Legend & Live Telemetry
+    const legendBar = document.createElement("div");
+    legendBar.className = "demo-legend";
+    hud.appendChild(legendBar);
+
+    telemetryEl = document.createElement("div");
+    telemetryEl.className = "demo-telemetry";
+    telemetryEl.textContent = ja ? "GPU 6ステージ並列ビニング計測読込中…" : "Reading 6-stage zero-atomic GPU telemetry…";
+    hud.appendChild(telemetryEl);
+
+    function syncControls() {
+      const m = state.displayMode;
+      const near = (a, b) => Math.abs(a - b) < 1e-4;
+      modeBtns.forEach((b, i) => b.classList.toggle("active", i === m));
+      aaBtns.forEach((b, i) => b.classList.toggle("active", i === state.aaMode));
+      aaGroup.style.display = m === 0 ? "" : "none";
+      shdCtrl.wrap.style.display = m === 0 ? "" : "none";
+
+      zNearSlider.set(state.zNear);
+      lightSlider.set(state.lightYaw);
+      gridCtrl.input.checked = state.showTileGrid;
+      shdCtrl.input.checked  = state.showShadows;
+      sphCtrl.input.checked  = state.showSpheres;
+
+      pShowcase.classList.toggle("active", m === 0 && near(state.zNear, 0.40) && state.aaMode === 0);
+      pClip2.classList.toggle("active", m === 3 && near(state.zNear, 3.15));
+      pHeatmap.classList.toggle("active", m === 1 && near(state.zNear, 0.40));
+      pRevZ.classList.toggle("active", m === 2 && near(state.zNear, 0.40));
+
+      if (m === 0) {
+        legendBar.innerHTML = ja
+          ? `<span class="demo-legend-item">16×16 タイル Compute Shader（固定機能不使用）— ドラッグで純PGA回転・ホイールでズーム</span>`
+          : `<span class="demo-legend-item">16×16 Compute Shader Rasterizer — Drag to orbit pure PGA camera, wheel to zoom</span>`;
+      } else if (m === 1) {
+        legendBar.innerHTML =
+          `<span class="demo-legend-item"><span class="demo-swatch" style="color:#efece4"></span>${ja ? "空 (k=0)" : "Empty (0)"}</span> ` +
+          `<span class="demo-legend-item"><span class="demo-swatch" style="color:#3da69e"></span>${ja ? "低負荷" : "Low"}</span> ` +
+          `<span class="demo-legend-item"><span class="demo-swatch" style="color:#e6ad38"></span>${ja ? "中負荷" : "Medium"}</span> ` +
+          `<span class="demo-legend-item"><span class="demo-swatch" style="color:#cc3833"></span>${ja ? "高重複 (k≥24)" : "High (k≥24)"}</span>`;
+      } else if (m === 2) {
+        legendBar.innerHTML = ja
+          ? `<span class="demo-legend-item">共有リバースZ z<sub>inv</sub> = S/V<sub>tet</sub> = 1/t<sub>−</sub> = f/z<sub>hit</sub> — 等深線が三角形×CGA球境界を連続横断</span>`
+          : `<span class="demo-legend-item">Shared Reverse-Z z<sub>inv</sub> = S/V<sub>tet</sub> = 1/t<sub>−</sub> = f/z<sub>hit</sub> — Continuous contours across Tri × CGA seams</span>`;
+      } else {
+        legendBar.innerHTML =
+          `<span class="demo-legend-item"><span class="demo-swatch" style="color:#eb4733"></span>${ja ? "赤橙=近クリップ4頂点分割の Slot 1 三角形 (@RST.ClipTwoSlot)" : "Coral=Near-clip Slot 1 split triangle (@RST.ClipTwoSlot)"}</span> ` +
+          `<span class="demo-legend-item"><span class="demo-swatch" style="color:#1fa38f"></span>${ja ? "青緑=局所CGA解析球 / パステル=Slot 0 共有辺0クラック" : "Teal=CGA Sphere / Pastel=Slot 0 watertight shared edges"}</span>`;
+      }
+    }
+    syncControls();
+
+    // Pointer interaction: pure PGA camera orbit drag + wheel zoom
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    function onPointerDown(ev) {
+      ev.preventDefault();
+      dragging = true;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      canvas.style.cursor = "grabbing";
+      if (canvas.setPointerCapture) {
+        try { canvas.setPointerCapture(ev.pointerId); } catch (_) {}
+      }
+    }
+    function onPointerMove(ev) {
+      if (!dragging) return;
+      const dx = ev.clientX - lastX;
+      const dy = ev.clientY - lastY;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      state.camYaw -= dx * 0.008;
+      if (state.camYaw > YAW_WRAP) state.camYaw -= 2 * YAW_WRAP;
+      if (state.camYaw < -YAW_WRAP) state.camYaw += 2 * YAW_WRAP;
+      state.camPitch = Math.max(-1.20, Math.min(-0.08, state.camPitch - dy * 0.007));
+      triggerRender();
+    }
+    function onPointerUp(ev) {
+      if (!dragging) return;
+      dragging = false;
+      canvas.style.cursor = "grab";
+      if (canvas.releasePointerCapture) {
+        try { canvas.releasePointerCapture(ev.pointerId); } catch (_) {}
+      }
+    }
+    function onWheel(ev) {
+      ev.preventDefault();
+      state.camDist = Math.max(2.8, Math.min(9.0, state.camDist + ev.deltaY * 0.003));
+      triggerRender();
+    }
+    canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("pointermove", onPointerMove);
+    canvas.addEventListener("pointerup", onPointerUp);
+    canvas.addEventListener("pointercancel", onPointerUp);
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+
+    loop = makeLoop((dt) => {
+      renderFrame(dt);
+    });
+
+    pauseBtn.addEventListener("click", () => {
+      state.running = !state.running;
+      if (state.running) {
+        pauseBtn.textContent = langPack.demoPause;
+        loop.start();
+      } else {
+        pauseBtn.textContent = langPack.demoResume;
+        loop.pause();
+        renderFrame(0);
+      }
+    });
+
+    resetBtn.addEventListener("click", () => {
+      Object.assign(state, DEFAULT_STATE);
+      pauseBtn.textContent = langPack.demoPause;
+      syncControls();
+      readbackDirty = true;
+      renderFrame(0);
+      loop.start();
+    });
+
+    stopBtn.addEventListener("click", () => {
+      stopToPreview();
+    });
+
+    let ro = null;
+    if (typeof global.ResizeObserver === "function") {
+      ro = new global.ResizeObserver(() => {
+        if (!destroyed) {
+          readbackDirty = true;
+          renderFrame(0);
+        }
+      });
+      ro.observe(canvas);
+    }
+
+    renderFrame(0);
+    loop.start();
+
+    return {
+      destroy() {
+        destroyed = true;
+        loop.destroy();
+        canvas.removeEventListener("pointerdown", onPointerDown);
+        canvas.removeEventListener("pointermove", onPointerMove);
+        canvas.removeEventListener("pointerup", onPointerUp);
+        canvas.removeEventListener("pointercancel", onPointerUp);
+        canvas.removeEventListener("wheel", onWheel);
+        if (ro) {
+          ro.disconnect();
+          ro = null;
+        }
+        [ paramsBuf, sceneBuf, triSlotsBuf, sphSlotsBuf, slotCountsBuf, slotOffsetsBuf
+        , pipeMetaBuf, indirectBuf, pairKeysA, pairKeysB, localRanksBuf
+        , blockCountsBuf, blockLocalScanBuf, blockOffsetsBuf, histSumsBuf, histOffsBuf
+        , tileRangesBuf, telemetryBuf, readbackBuf, outPixelsBuf
+        , ...passUniformBufs
+        ].forEach((b) => {
+          if (b) {
+            try { b.destroy(); } catch (_) {}
+          }
+        });
+      }
+    };
+  });
+
   global.Pfr3dDemoHost = {
     ABI,
     isWebGPUAvailable,
