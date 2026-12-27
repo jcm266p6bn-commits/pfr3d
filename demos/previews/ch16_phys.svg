@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-label="DEMO.Ch16Phys Contact-Manifold Graph Coloring and 4-Phase Parallel Physics Preview">
+  <defs>
+    <linearGradient id="ch16-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f5f2ea"/>
+      <stop offset="100%" stop-color="#e4dfd2"/>
+    </linearGradient>
+    <clipPath id="ch16-stage"><rect x="28" y="76" width="554" height="322" rx="6"/></clipPath>
+  </defs>
+
+  <!-- Background & Header -->
+  <rect width="960" height="540" fill="#f6f4ee"/>
+  <text x="28" y="36" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#176b5e">DEMO.Ch16Phys</text>
+  <text x="148" y="36" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif" font-size="15.5" font-weight="700" fill="#1d2024">Contact-Manifold Graph Coloring &amp; 4-Phase Parallel Physics Runtime</text>
+  <text x="28" y="57" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif" font-size="11.5" fill="#5c626b">6-Stage Zero-Atomic Pipeline (atomic: 0, mat4x4: 0, Stage-6 ShMem: 4 B) &#x2014; K &#x2229; ker(&#x03C7;) &#x2286; id_M &amp; 0-ULP Colored PGS vs. CSR-Jacobi</text>
+
+  <!-- Panel 1 (Main Left): 3D Scene + Real-Time Colored Contact-Manifold Graph -->
+  <rect x="28" y="76" width="554" height="322" rx="6" fill="url(#ch16-bg)" stroke="#cbc5b7" stroke-width="1.2"/>
+  <g clip-path="url(#ch16-stage)">
+    <!-- Studio floor -->
+    <polygon points="28,314 582,314 582,398 28,398" fill="#dfd9cb"/>
+    <line x1="28" y1="340" x2="582" y2="340" stroke="#c7c0b0" stroke-width="0.9"/>
+    <line x1="28" y1="370" x2="582" y2="370" stroke="#c7c0b0" stroke-width="0.9"/>
+
+    <!-- Left vignette: 1x3x1 Anisotropic 5-Tier Tower (Color c0/c1/c2 alternating seams) -->
+    <rect x="74" y="118" width="34" height="42" rx="2" fill="#bd5942" stroke="#63291c" stroke-width="1.2"/>
+    <rect x="74" y="160" width="34" height="42" rx="2" fill="#426eb0" stroke="#1f3a66" stroke-width="1.2"/>
+    <rect x="74" y="202" width="34" height="42" rx="2" fill="#c2873d" stroke="#6b4717" stroke-width="1.2"/>
+    <rect x="74" y="244" width="34" height="42" rx="2" fill="#248a75" stroke="#114d40" stroke-width="1.2"/>
+    <rect x="74" y="286" width="34" height="42" rx="2" fill="#2e738a" stroke="#163d4a" stroke-width="1.2"/>
+    <!-- Alternating graph color seams (c0, c1, c2) -->
+    <line x1="70" y1="328" x2="112" y2="328" stroke="#129480" stroke-width="3.2"/>
+    <line x1="70" y1="286" x2="112" y2="286" stroke="#d64d3d" stroke-width="3.2"/>
+    <line x1="70" y1="244" x2="112" y2="244" stroke="#e09424" stroke-width="3.2"/>
+    <line x1="70" y1="202" x2="112" y2="202" stroke="#129480" stroke-width="3.2"/>
+    <line x1="70" y1="160" x2="112" y2="160" stroke="#d64d3d" stroke-width="3.2"/>
+    <text x="91" y="107" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.6" font-weight="700" fill="#176b5e">1&#x00D7;3&#x00D7;1 Tower</text>
+    <text x="91" y="350" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#232830">3 cols vs 8 pt</text>
+
+    <!-- Center vignette: 2D Staggered Brick Wall + Kinematic Pusher (B_stat) -->
+    <rect x="156" y="266" width="36" height="46" rx="3" fill="#3d5cbd" stroke="#1b2d69" stroke-width="1.3"/>
+    <path d="M 196 289 L 214 289" stroke="#3d5cbd" stroke-width="2.6"/>
+    <polygon points="212,284 221,289 212,294" fill="#3d5cbd"/>
+    <text x="174" y="257" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="7.8" font-weight="700" fill="#2a4494">Kinematic</text>
+    <!-- 3 rows of staggered bricks -->
+    <rect x="226" y="300" width="42" height="24" rx="2" fill="#c98c61" stroke="#6e4326" stroke-width="1.0"/>
+    <rect x="270" y="300" width="42" height="24" rx="2" fill="#b36b4f" stroke="#6e4326" stroke-width="1.0"/>
+    <rect x="314" y="300" width="42" height="24" rx="2" fill="#c98c61" stroke="#6e4326" stroke-width="1.0"/>
+    <rect x="246" y="275" width="42" height="24" rx="2" fill="#b36b4f" stroke="#6e4326" stroke-width="1.0"/>
+    <rect x="290" y="275" width="42" height="24" rx="2" fill="#c98c61" stroke="#6e4326" stroke-width="1.0"/>
+    <rect x="226" y="250" width="42" height="24" rx="2" fill="#c98c61" stroke="#6e4326" stroke-width="1.0"/>
+    <rect x="270" y="250" width="42" height="24" rx="2" fill="#b36b4f" stroke="#6e4326" stroke-width="1.0"/>
+    <rect x="314" y="250" width="42" height="24" rx="2" fill="#c98c61" stroke="#6e4326" stroke-width="1.0"/>
+    <!-- Colored contact manifold nodes -->
+    <circle cx="247" cy="324" r="4.0" fill="#129480"/><circle cx="291" cy="324" r="4.0" fill="#129480"/><circle cx="335" cy="324" r="4.0" fill="#129480"/>
+    <circle cx="257" cy="300" r="4.0" fill="#d64d3d"/><circle cx="280" cy="300" r="4.0" fill="#e09424"/><circle cx="302" cy="300" r="4.0" fill="#3370c7"/><circle cx="324" cy="300" r="4.0" fill="#d64d3d"/>
+    <circle cx="257" cy="275" r="4.0" fill="#3370c7"/><circle cx="280" cy="275" r="4.0" fill="#129480"/><circle cx="302" cy="275" r="4.0" fill="#d64d3d"/><circle cx="324" cy="275" r="4.0" fill="#e09424"/>
+    <text x="291" y="238" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.6" font-weight="700" fill="#176b5e">2D Wall + Pusher</text>
+    <text x="291" y="350" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#232830">4 cols vs 17 pt</text>
+
+    <!-- Right vignette: 3D 14-Body Pyramid -->
+    <rect x="414" y="292" width="38" height="32" rx="2" fill="#577a94" stroke="#293f4f" stroke-width="1.1"/>
+    <rect x="456" y="292" width="38" height="32" rx="2" fill="#7091a6" stroke="#293f4f" stroke-width="1.1"/>
+    <rect x="498" y="292" width="38" height="32" rx="2" fill="#577a94" stroke="#293f4f" stroke-width="1.1"/>
+    <rect x="435" y="258" width="38" height="32" rx="2" fill="#298f80" stroke="#134a42" stroke-width="1.1"/>
+    <rect x="477" y="258" width="38" height="32" rx="2" fill="#298f80" stroke="#134a42" stroke-width="1.1"/>
+    <rect x="456" y="224" width="38" height="32" rx="2" fill="#d6942e" stroke="#734c0e" stroke-width="1.1"/>
+    <circle cx="454" cy="291" r="4.2" fill="#d64d3d"/><circle cx="475" cy="291" r="4.2" fill="#e09424"/><circle cx="496" cy="291" r="4.2" fill="#3370c7"/>
+    <circle cx="465" cy="257" r="4.2" fill="#129480"/><circle cx="485" cy="257" r="4.2" fill="#8a52b8"/>
+    <text x="475" y="212" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.6" font-weight="700" fill="#176b5e">3D 14-Body Pyramid</text>
+    <text x="475" y="350" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#232830">6 cols vs 21 pt</text>
+
+    <text x="42" y="96" font-family="ui-monospace, Menlo, monospace" font-size="9.8" font-weight="700" fill="#176b5e">3 Interactive Scenes &#x2014; Manifold-Unit Coloring (1 Thread = 1..4 Pts in Registers)</text>
+    <text x="42" y="386" font-family="ui-monospace, Menlo, monospace" font-size="8.8" fill="#0f6e5e">Haskell 6-stage check: Pyramid M=29 mf (116 pts) | N_c=6 | conflicts=0 | Phase 2+4 BW: 4.0&#x00D7; less</text>
+  </g>
+
+  <!-- Panel 2 (Top-Right): Live Color-Class Bucket Histogram (3D 14-Body Pyramid) -->
+  <rect x="598" y="76" width="334" height="168" rx="6" fill="#faf8f3" stroke="#cbc5b7" stroke-width="1.2"/>
+  <text x="612" y="97" font-family="ui-monospace, Menlo, monospace" font-size="9.6" font-weight="700" fill="#176b5e">ManifoldColorBuckets (3D Pyramid: 29 mf &#x2192; 6 colors)</text>
+  <line x1="612" y1="204" x2="916" y2="204" stroke="#9c9586" stroke-width="1.0"/>
+  <rect x="621.00" y="118.00" width="39.33" height="86.00" rx="3" fill="#129480"/>
+  <text x="640.67" y="114.00" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.8" font-weight="700" fill="#232830">10</text>
+  <text x="640.67" y="218" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.5" fill="#5c626b">c0</text>
+  <rect x="670.33" y="152.40" width="39.33" height="51.60" rx="3" fill="#d64d3d"/>
+  <text x="690.00" y="148.40" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.8" font-weight="700" fill="#232830">6</text>
+  <text x="690.00" y="218" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.5" fill="#5c626b">c1</text>
+  <rect x="719.67" y="161.00" width="39.33" height="43.00" rx="3" fill="#e09424"/>
+  <text x="739.33" y="157.00" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.8" font-weight="700" fill="#232830">5</text>
+  <text x="739.33" y="218" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.5" fill="#5c626b">c2</text>
+  <rect x="769.00" y="169.60" width="39.33" height="34.40" rx="3" fill="#3370c7"/>
+  <text x="788.67" y="165.60" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.8" font-weight="700" fill="#232830">4</text>
+  <text x="788.67" y="218" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.5" fill="#5c626b">c3</text>
+  <rect x="818.33" y="178.20" width="39.33" height="25.80" rx="3" fill="#8a52b8"/>
+  <text x="838.00" y="174.20" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.8" font-weight="700" fill="#232830">3</text>
+  <text x="838.00" y="218" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.5" fill="#5c626b">c4</text>
+  <rect x="867.67" y="195.40" width="39.33" height="8.60" rx="3" fill="#29a357"/>
+  <text x="887.33" y="191.40" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.8" font-weight="700" fill="#232830">1</text>
+  <text x="887.33" y="218" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.5" fill="#5c626b">c5</text>
+  <text x="612" y="235" font-family="ui-monospace, Menlo, monospace" font-size="8.3" fill="#5c626b">Barriers/substep: 14 (mf) vs 44 (pt) | 0 drops, 0 conflicts</text>
+
+  <!-- Panel 3 (Mid-Right): Colored 4-Phase PGS vs CSR-Jacobi & 3-Layer Gate -->
+  <rect x="598" y="256" width="334" height="142" rx="6" fill="#faf8f3" stroke="#cbc5b7" stroke-width="1.2"/>
+  <text x="612" y="277" font-family="ui-monospace, Menlo, monospace" font-size="9.6" font-weight="700" fill="#176b5e">Colored 4-Phase PGS vs. CSR-Jacobi Contrast</text>
+  <text x="612" y="299" font-family="ui-monospace, Menlo, monospace" font-size="8.8" fill="#0f6e5e">&#x2022; Colored PGS (0-ULP = Seq): monotone Q descent, rock-solid</text>
+  <text x="612" y="317" font-family="ui-monospace, Menlo, monospace" font-size="8.8" fill="#c2382b">&#x2022; CSR-Jacobi (&#x03C9;=1.0): 1&#x00D7;3&#x00D7;1 eig=&#x2212;3/2 &#x2192; 2-cycle / divergence</text>
+  <text x="612" y="335" font-family="ui-monospace, Menlo, monospace" font-size="8.8" fill="#b86e14">&#x2022; CSR-Jacobi (&#x03C9;=0.25): stable but sluggish sag convergence</text>
+  <text x="612" y="360" font-family="ui-monospace, Menlo, monospace" font-size="8.6" fill="#176b5e">&#x2713; atomic: 0  &#x2713; mat4x4: 0  &#x2713; ShMem: 4 B  &#x2713; 0-ULP S1=S2</text>
+  <text x="612" y="380" font-family="ui-monospace, Menlo, monospace" font-size="8.3" fill="#5c626b">Single WG (workgroupUniformLoad) == Multi-WG (0 ULP)</text>
+
+  <!-- Bottom Pipeline Bar: 6 Zero-Atomic Parallel Physics Compute Stages -->
+  <rect x="28.00" y="416" width="141" height="66" rx="5" fill="#faf8f3" stroke="#bdb6a6" stroke-width="1.1"/>
+  <text x="38.00" y="434" font-family="ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#176b5e">Stage 1</text>
+  <text x="38.00" y="450" font-family="ui-monospace, Menlo, monospace" font-size="9.6" font-weight="700" fill="#1e2329">broadphase_spec</text>
+  <text x="38.00" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="8.4" fill="#5a606a">spin AABB + compact</text>
+  <line x1="169.00" y1="449" x2="180.50" y2="449" stroke="#176b5e" stroke-width="1.4"/>
+  <rect x="180.50" y="416" width="141" height="66" rx="5" fill="#faf8f3" stroke="#bdb6a6" stroke-width="1.1"/>
+  <text x="190.50" y="434" font-family="ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#176b5e">Stage 2</text>
+  <text x="190.50" y="450" font-family="ui-monospace, Menlo, monospace" font-size="9.6" font-weight="700" fill="#1e2329">narrow_compact</text>
+  <text x="190.50" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="8.4" fill="#5a606a">OBB SAT + 4pt @PGA.Clip</text>
+  <line x1="321.50" y1="449" x2="333.00" y2="449" stroke="#176b5e" stroke-width="1.4"/>
+  <rect x="333.00" y="416" width="141" height="66" rx="5" fill="#faf8f3" stroke="#bdb6a6" stroke-width="1.1"/>
+  <text x="343.00" y="434" font-family="ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#176b5e">Stage 3</text>
+  <text x="343.00" y="450" font-family="ui-monospace, Menlo, monospace" font-size="9.6" font-weight="700" fill="#1e2329">incidence_csr</text>
+  <text x="343.00" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="8.4" fill="#5a606a">2-slot + 4-pass radix</text>
+  <line x1="474.00" y1="449" x2="485.50" y2="449" stroke="#176b5e" stroke-width="1.4"/>
+  <rect x="485.50" y="416" width="141" height="66" rx="5" fill="#faf8f3" stroke="#bdb6a6" stroke-width="1.1"/>
+  <text x="495.50" y="434" font-family="ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#176b5e">Stage 4</text>
+  <text x="495.50" y="450" font-family="ui-monospace, Menlo, monospace" font-size="9.6" font-weight="700" fill="#1e2329">bipartite_mis</text>
+  <text x="495.50" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="8.4" fill="#5a606a">perm32 + mex (1,024 B)</text>
+  <line x1="626.50" y1="449" x2="638.00" y2="449" stroke="#176b5e" stroke-width="1.4"/>
+  <rect x="638.00" y="416" width="141" height="66" rx="5" fill="#faf8f3" stroke="#bdb6a6" stroke-width="1.1"/>
+  <text x="648.00" y="434" font-family="ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#176b5e">Stage 5</text>
+  <text x="648.00" y="450" font-family="ui-monospace, Menlo, monospace" font-size="9.6" font-weight="700" fill="#1e2329">bucket_radix</text>
+  <text x="648.00" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="8.4" fill="#5a606a">0-truncation buckets</text>
+  <line x1="779.00" y1="449" x2="790.50" y2="449" stroke="#176b5e" stroke-width="1.4"/>
+  <rect x="790.50" y="416" width="141" height="66" rx="5" fill="#faf8f3" stroke="#bdb6a6" stroke-width="1.1"/>
+  <text x="800.50" y="434" font-family="ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#176b5e">Stage 6</text>
+  <text x="800.50" y="450" font-family="ui-monospace, Menlo, monospace" font-size="9.6" font-weight="700" fill="#1e2329">solver_4phase</text>
+  <text x="800.50" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="8.4" fill="#5a606a">4 B ShMem / 0-ULP PGS</text>
+  <text x="28" y="516" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#5c626b">Single Source of Truth: Pfr3d.GPU.BMF + Pfr3d.Physics.Parallel &#x2192; ch16_phys.wgsl (Click "Launch Demo" on HTTPS/localhost)</text>
+</svg>

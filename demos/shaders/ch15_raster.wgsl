@@ -204,15 +204,18 @@ fn plane_join_unit_point(pl: vec4<f32>, p: vec3<f32>) -> f32 {
 // @PGA.ClipEdge & @RST.ClipTwoSlot: Lexicographically normalized shared-edge near-clip intersection
 fn clip_edge_pt(zNear: f32, pa: vec3<f32>, pb: vec3<f32>) -> vec3<f32> {
     let b0: bool = ((pb.x < pa.x) || ((pb.x == pa.x) && ((pb.y < pa.y) || ((pb.y == pa.y) && (pb.z < pa.z)))));
-    let t1: f32 = select(pb.x, pa.x, b0);
-    let t2: f32 = select(pa.z, pb.z, b0);
-    let t3: f32 = select(pa.x, pb.x, b0);
-    let t4: f32 = select(pb.z, pa.z, b0);
-    let t5: f32 = (t4 - t2);
-    let t6: f32 = (1.0 / t5);
-    let t7: f32 = select(pb.y, pa.y, b0);
-    let t8: f32 = select(pa.y, pb.y, b0);
-    return vec3<f32>((-((((t1 * t2) - (zNear * (t1 - t3))) - (t4 * t3)) * t6)), ((((zNear * (t7 - t8)) + (t4 * t8)) - (t7 * t2)) * t6), ((zNear * t5) * t6));
+    let t1: f32 = select(pb.z, pa.z, b0);
+    let t2: f32 = (t1 - zNear);
+    let t3: f32 = select(pa.z, pb.z, b0);
+    let t4: f32 = (t3 - zNear);
+    let t5: f32 = (1.0 / (t2 + (-t4)));
+    let t6: f32 = (t2 * t5);
+    let t7: f32 = select(pa.x, pb.x, b0);
+    let t8: f32 = (t4 * t5);
+    let t9: f32 = select(pb.x, pa.x, b0);
+    let t10: f32 = select(pa.y, pb.y, b0);
+    let t11: f32 = select(pb.y, pa.y, b0);
+    return vec3<f32>(((t6 * t7) - (t8 * t9)), ((t6 * t10) - (t8 * t11)), ((t6 * t3) - (t8 * t1)));
 }
 
 // @PGA.ProjAABB: Matrix-free perspective projection pnorm((O v P) ^ Pi_img)

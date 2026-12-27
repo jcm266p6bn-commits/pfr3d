@@ -5403,6 +5403,778 @@
     };
   });
 
+  /* ========================================================================
+     DEMO.Ch16Phys — Contact-Manifold Graph Coloring & 4-Phase Parallel Physics
+     (6-Stage Zero-Atomic Compute Pipeline:
+      Stage 1: Velocity+Spin-Expanded Speculative Broadphase + Blelloch Compact;
+      Stage 2: Parallel OBB SAT + 4-Side @PGA.Clip Narrowphase + Distinct-ID Floor;
+      Stage 3: Fixed 2-Slot Dynamic Incidence CSR + 4-Pass Stable Radix Sort;
+      Stage 4: Bijective perm32 Bipartite MIS + mex Coloring (1,024 B ShMem);
+      Stage 5: Zero-Truncation Radix-Sort Color Bucketing;
+      Stage 6: Single-WG 4-Phase Colored PGS (4 B wgNumColors ShMem, 0-ULP = Seq)
+               vs. Zero-Atomic CSR-Gather Parallel Jacobi Contrast)
+     (Zero PGA/physics math in JS; all 6 stages compiled from Haskell EDSL)
+     ======================================================================== */
+  registerDemo("DEMO.Ch16Phys", async function createCh16PhysDemo(ctx) {
+    const {
+      canvas,
+      hud,
+      actions,
+      device,
+      wgsl,
+      langPack,
+      resizeCanvasCapped: capSize,
+      createCoarseLoop: makeLoop,
+      stopToPreview
+    } = ctx;
+
+    const ja = isJapaneseLang(langPack);
+    const context = canvas.getContext("webgpu");
+    if (!context) throw new Error("Failed to acquire WebGPU canvas context.");
+    const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
+    context.configure({
+      device,
+      format: canvasFormat,
+      alphaMode: "opaque"
+    });
+
+    const shaderModule = device.createShaderModule({
+      label: "DEMO.Ch16Phys (6-Stage Zero-Atomic Parallel Physics WGSL)",
+      code: wgsl
+    });
+
+    const compInfo = await shaderModule.getCompilationInfo();
+    const errors = compInfo.messages.filter((m) => m.type === "error");
+    if (errors.length > 0) {
+      throw new Error("WGSL compilation error: " + errors.map((e) => `L${e.lineNum}: ${e.message}`).join("; "));
+    }
+
+    function mkCompute(entryPoint) {
+      return device.createComputePipeline({
+        label: "ch16_" + entryPoint,
+        layout: "auto",
+        compute: { module: shaderModule, entryPoint }
+      });
+    }
+
+    const pipeS0    = mkCompute("stage0_init_and_cam");
+    const pipeS1    = mkCompute("stage1_broadphase_spec");
+    const pipeS2a   = mkCompute("stage2a_narrowphase_eval");
+    const pipeS2b   = mkCompute("stage2b_compact_manifolds");
+    const pipeS3    = mkCompute("stage3_build_incidence_csr");
+    const pipeS4    = mkCompute("stage4_color_bipartite_mis");
+    const pipeS5    = mkCompute("stage5_bucket_color_radix");
+    const pipeS6Pgs = mkCompute("substep_solver_4phase");
+    const pipeS6Jac = mkCompute("substep_solver_jacobi_csr");
+    const pipeS7    = mkCompute("stage7_telemetry_history");
+
+    const renderPipeline = device.createRenderPipeline({
+      label: "ch16_phys_render",
+      layout: "auto",
+      vertex: { module: shaderModule, entryPoint: "vs_fullscreen" },
+      fragment: {
+        module: shaderModule,
+        entryPoint: "fs_ch16_phys",
+        targets: [{ format: canvasFormat }]
+      },
+      primitive: { topology: "triangle-list" }
+    });
+
+    // Exact 16-byte aligned buffer sizes matching Pfr3d.Codegen.Ch16Phys ABI
+    const paramsF32 = new Float32Array(24);
+    const paramsBuf = device.createBuffer({
+      label: "ch16_FrameParams",
+      size: 96,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+    });
+    const bodiesBuf = device.createBuffer({
+      label: "ch16_BodySoA",
+      size: 5104,
+      usage: GPUBufferUsage.STORAGE
+    });
+    const broadBuf = device.createBuffer({
+      label: "ch16_BroadBuf",
+      size: 6160,
+      usage: GPUBufferUsage.STORAGE
+    });
+    const candMfBuf = device.createBuffer({
+      label: "ch16_CandMfBuf",
+      size: 62480,
+      usage: GPUBufferUsage.STORAGE
+    });
+    const manifoldsBuf = device.createBuffer({
+      label: "ch16_ManifoldBuf",
+      size: 38928,
+      usage: GPUBufferUsage.STORAGE
+    });
+    const csrBuf = device.createBuffer({
+      label: "ch16_CSRBuf",
+      size: 3344,
+      usage: GPUBufferUsage.STORAGE
+    });
+    const bucketsBuf = device.createBuffer({
+      label: "ch16_ColorBucketsBuf",
+      size: 2752,
+      usage: GPUBufferUsage.STORAGE
+    });
+    const telBuf = device.createBuffer({
+      label: "ch16_TelemetryBuf",
+      size: 6224,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC
+    });
+    const readbackBuf = device.createBuffer({
+      label: "ch16_TelemetryReadback",
+      size: 64,
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
+    });
+
+    function mkBG(pipeline, bufs) {
+      return device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: bufs.map((buffer, binding) => ({ binding, resource: { buffer } }))
+      });
+    }
+
+    const bgS0     = mkBG(pipeS0,         [paramsBuf, bodiesBuf, telBuf]);
+    const bgS1     = mkBG(pipeS1,         [paramsBuf, bodiesBuf, broadBuf]);
+    const bgS2a    = mkBG(pipeS2a,        [bodiesBuf, broadBuf, candMfBuf]);
+    const bgS2b    = mkBG(pipeS2b,        [candMfBuf, manifoldsBuf]);
+    const bgS3     = mkBG(pipeS3,         [bodiesBuf, manifoldsBuf, csrBuf]);
+    const bgS4     = mkBG(pipeS4,         [bodiesBuf, manifoldsBuf, csrBuf, bucketsBuf]);
+    const bgS5     = mkBG(pipeS5,         [manifoldsBuf, bucketsBuf]);
+    const bgS6Pgs  = mkBG(pipeS6Pgs,      [paramsBuf, bodiesBuf, manifoldsBuf, bucketsBuf]);
+    const bgS6Jac  = mkBG(pipeS6Jac,      [paramsBuf, bodiesBuf, manifoldsBuf, csrBuf]);
+    const bgS7     = mkBG(pipeS7,         [paramsBuf, bodiesBuf, manifoldsBuf, bucketsBuf, telBuf]);
+    const bgRender = mkBG(renderPipeline, [paramsBuf, bodiesBuf, manifoldsBuf, bucketsBuf, telBuf]);
+
+    const YAW_WRAP = 3.182597878; // 16 * tan(pi/16) seamless 360-deg wrap for cayley_4step
+    const SCEN_CAMERAS = [
+      { camYaw: 0.34, camPitch: -0.14, camDist: 11.40, focal: 2.05 }, // 0: 1x3x1 Anisotropic 5-Tier Tower
+      { camYaw: 0.16, camPitch: -0.22, camDist: 6.40, focal: 2.05 }, // 1: 2D Brick Wall + Kinematic Pusher
+      { camYaw: 0.56, camPitch: -0.34, camDist: 6.60, focal: 2.05 }  // 2: 3D 14-Body Pyramid
+    ];
+
+    const DEFAULT_STATE = {
+      scenario: 0,           // 0=1x3x1 Tower, 1=2D Wall+Kinematic, 2=3D 14-Body Pyramid
+      solverMode: 0,         // 0=Colored 4-Phase PGS, 1=CSR-Jacobi (w=1.0), 2=CSR-Jacobi (w=0.25)
+      nSub: 10,              // Substeps per 1/60s frame
+      compliance: 0.000,     // XPBD physical compliance alpha
+      muS: 0.55,             // Static friction mu_s
+      muK: 0.40,             // Dynamic friction mu_k
+      restE: 0.15,           // Restitution coefficient e
+      gravG: 9.81,
+      kinSpeed: 1.35,        // Kinematic pusher speed (Scene 1)
+      kinMode: 0,            // 0=Auto Oscillate, 1=Manual Push Button, 2=Hold Still
+      kinPushActive: false,
+      showColorGraph: true,  // Overlay real-time colored contact-manifold graph
+      neutralBodies: false,  // Muted limestone bodies so graph color classes pop
+      camYaw: SCEN_CAMERAS[0].camYaw,
+      camPitch: SCEN_CAMERAS[0].camPitch,
+      camDist: SCEN_CAMERAS[0].camDist,
+      focal: SCEN_CAMERAS[0].focal,
+      running: true
+    };
+    const state = Object.assign({}, DEFAULT_STATE);
+
+    let destroyed = false;
+    let loop = null;
+    let pendingReset = true;
+    let readbackInFlight = false;
+    let readbackDirty = true;
+    let lastReadbackMs = 0;
+    let telemetryEl = null;
+    let lastTelemetryHtml = "";
+
+    function fmtExp(v) {
+      if (!isFinite(v)) return "NaN";
+      if (v === 0) return "0.0";
+      return v < 1e-3 ? v.toExponential(1) : v.toFixed(4);
+    }
+
+    function updateTelemetry(arr) {
+      if (!telemetryEl || destroyed) return;
+      const maxPen     = arr[0];
+      const unitErr    = arr[1];
+      const simTime    = arr[2];
+      const topY       = arr[3];
+      const numMf      = Math.round(arr[4]);
+      const numCols    = Math.round(arr[5]);
+      const misRounds  = Math.round(arr[6]);
+      const maxDeg     = Math.round(arr[7]);
+      const conflicts  = Math.round(arr[8]);
+      const ptCols     = Math.round(arr[9]);
+      const totalKE    = arr[10];
+      const jacDiv     = arr[11] > 0.5;
+      const minJR      = arr[12];
+      const numPts     = Math.round(arr[14]);
+      const zeroDrops  = arr[15] > 0.5;
+
+      const mfBar = 2 * numCols + 2;
+      const ptBar = 2 * ptCols + 2;
+      const barRatio = mfBar > 0 ? (ptBar / mfBar) : 1.0;
+
+      const solverBadge = state.solverMode === 0
+        ? `<strong style="color:#0f6e5e">${ja ? "彩色4フェーズPGS" : "Colored 4-Phase PGS"}</strong>`
+        : (jacDiv
+            ? `<strong style="color:#c93226">${ja ? "Jacobi 発散停止!" : "Jacobi DIVERGED!"}</strong>`
+            : `<strong style="color:${state.solverMode === 1 ? "#c93226" : "#b86b0e"}">CSR-Jacobi (ω=${state.solverMode === 1 ? "1.0" : "0.25"})</strong>`);
+
+      const confBadge = (conflicts === 0 && zeroDrops)
+        ? `<strong style="color:#0f6e5e">${ja ? "0競合・0脱落" : "0 conflicts · 0 drops"}</strong>`
+        : `<strong style="color:#c93226">CONFLICT=${conflicts}</strong>`;
+
+      const html =
+        `<span class="demo-telemetry-item">t = <strong>${simTime.toFixed(2)}s</strong> · ${solverBadge}</span> ` +
+        `<span class="demo-telemetry-item">M = <strong>${numMf}</strong> (${numPts} pts)</span> ` +
+        `<span class="demo-telemetry-item">${ja ? "色数" : "Colors"}: <strong style="color:#0f6e5e">${numCols}</strong> vs pt <strong>${ptCols}</strong> ` +
+        `(Δ<sub>K</sub>=${maxDeg}, ${misRounds}r, ${ja ? "バリア" : "bar"} ${mfBar}v${ptBar} = <strong>${barRatio.toFixed(1)}×</strong>)</span> ` +
+        `<span class="demo-telemetry-item">K∩ker(χ)⊆id: ${confBadge}</span> ` +
+        `<span class="demo-telemetry-item">top y = <strong>${isFinite(topY) ? topY.toFixed(3) : "NaN"}</strong> · max(−g) = <strong>${maxPen.toFixed(4)}</strong></span> ` +
+        `<span class="demo-telemetry-item">|M M̃−1| = <strong>${fmtExp(unitErr)}</strong> · min j<sub>n</sub> = <strong>${minJR.toFixed(2)}</strong> · KE = <strong>${totalKE.toFixed(2)}</strong></span> ` +
+        `<span class="demo-telemetry-item" style="color:#0f6e5e"><strong>atomic: 0 | mat4x4: 0 | Stage-6 ShMem: 4 B</strong></span>`;
+
+      if (html !== lastTelemetryHtml) {
+        lastTelemetryHtml = html;
+        telemetryEl.innerHTML = html;
+      }
+    }
+
+    function renderFrame(doStep) {
+      if (destroyed) return;
+      const { width, height } = capSize(canvas);
+      const resetFlag = pendingReset ? 1.0 : 0.0;
+      const stepFlag  = (doStep && state.running && !pendingReset) ? 1.0 : 0.0;
+      const jacOmega  = state.solverMode === 1 ? 1.0 : 0.25;
+
+      paramsF32[0]  = width;
+      paramsF32[1]  = height;
+      paramsF32[2]  = state.scenario;
+      paramsF32[3]  = state.solverMode;
+      paramsF32[4]  = state.nSub;
+      paramsF32[5]  = state.compliance;
+      paramsF32[6]  = state.muS;
+      paramsF32[7]  = state.muK;
+      paramsF32[8]  = state.restE;
+      paramsF32[9]  = state.gravG;
+      paramsF32[10] = 1.0 / 60.0;
+      paramsF32[11] = state.kinSpeed;
+      paramsF32[12] = state.camYaw;
+      paramsF32[13] = state.camPitch;
+      paramsF32[14] = state.camDist;
+      paramsF32[15] = state.focal;
+      paramsF32[16] = resetFlag;
+      paramsF32[17] = state.running ? 0.0 : 1.0;
+      paramsF32[18] = stepFlag;
+      paramsF32[19] = state.showColorGraph ? 1.0 : 0.0;
+      paramsF32[20] = state.kinMode;
+      paramsF32[21] = state.kinPushActive ? 1.0 : 0.0;
+      paramsF32[22] = state.neutralBodies ? 1.0 : 0.0;
+      paramsF32[23] = jacOmega;
+
+      pendingReset = false;
+      device.queue.writeBuffer(paramsBuf, 0, paramsF32);
+
+      const encoder = device.createCommandEncoder();
+      const cpass = encoder.beginComputePass();
+
+      // Stage 0: Pure PGA Camera, 3-Scene Init & Kinematic Pusher Drive
+      cpass.setPipeline(pipeS0);
+      cpass.setBindGroup(0, bgS0);
+      cpass.dispatchWorkgroups(1);
+
+      // Stage 1: Velocity+Spin-Expanded Speculative Broadphase + Blelloch Compact
+      cpass.setPipeline(pipeS1);
+      cpass.setBindGroup(0, bgS1);
+      cpass.dispatchWorkgroups(1);
+
+      // Stage 2a & 2b: Parallel OBB SAT + 4-Side @PGA.Clip Narrowphase + Compact
+      cpass.setPipeline(pipeS2a);
+      cpass.setBindGroup(0, bgS2a);
+      cpass.dispatchWorkgroups(1);
+
+      cpass.setPipeline(pipeS2b);
+      cpass.setBindGroup(0, bgS2b);
+      cpass.dispatchWorkgroups(1);
+
+      // Stage 3: Fixed 2-Slot Dynamic Incidence Expansion + 4-Pass Radix CSR
+      cpass.setPipeline(pipeS3);
+      cpass.setBindGroup(0, bgS3);
+      cpass.dispatchWorkgroups(1);
+
+      // Stage 4: Bijective perm32 Bipartite MIS + mex Coloring (1,024 B ShMem, atomic 0)
+      cpass.setPipeline(pipeS4);
+      cpass.setBindGroup(0, bgS4);
+      cpass.dispatchWorkgroups(1);
+
+      // Stage 5: Zero-Truncation 4-Pass Radix-Sort Color Bucketing
+      cpass.setPipeline(pipeS5);
+      cpass.setBindGroup(0, bgS5);
+      cpass.dispatchWorkgroups(1);
+
+      // Stage 6: Single-WG 4-Phase Colored PGS (4 B ShMem!) OR Zero-Atomic CSR-Jacobi
+      if (state.solverMode === 0) {
+        cpass.setPipeline(pipeS6Pgs);
+        cpass.setBindGroup(0, bgS6Pgs);
+        cpass.dispatchWorkgroups(1);
+      } else {
+        cpass.setPipeline(pipeS6Jac);
+        cpass.setBindGroup(0, bgS6Jac);
+        cpass.dispatchWorkgroups(1);
+      }
+
+      // Stage 7: Live Telemetry & 192-Frame History Ring Buffer
+      cpass.setPipeline(pipeS7);
+      cpass.setBindGroup(0, bgS7);
+      cpass.dispatchWorkgroups(1);
+
+      cpass.end();
+
+      const nowMs = (typeof performance !== "undefined" ? performance.now() : Date.now());
+      const wantReadback = !readbackInFlight && (readbackDirty || (nowMs - lastReadbackMs >= 160));
+      if (wantReadback) {
+        readbackInFlight = true;
+        readbackDirty = false;
+        lastReadbackMs = nowMs;
+        encoder.copyBufferToBuffer(telBuf, 0, readbackBuf, 0, 64);
+      }
+
+      const view = context.getCurrentTexture().createView();
+      const rpass = encoder.beginRenderPass({
+        colorAttachments: [{
+          view,
+          loadOp: "clear",
+          storeOp: "store",
+          clearValue: { r: 0.955, g: 0.949, b: 0.933, a: 1.0 }
+        }]
+      });
+      rpass.setPipeline(renderPipeline);
+      rpass.setBindGroup(0, bgRender);
+      rpass.draw(3);
+      rpass.end();
+
+      device.queue.submit([encoder.finish()]);
+
+      if (wantReadback) {
+        readbackBuf.mapAsync(GPUMapMode.READ).then(() => {
+          if (destroyed) {
+            try { readbackBuf.unmap(); } catch (_) {}
+            readbackInFlight = false;
+            return;
+          }
+          const copy = new Float32Array(readbackBuf.getMappedRange().slice(0));
+          readbackBuf.unmap();
+          readbackInFlight = false;
+          updateTelemetry(copy);
+          if (readbackDirty && !state.running && !destroyed) {
+            renderFrame(false);
+          }
+        }).catch(() => {
+          readbackInFlight = false;
+        });
+      }
+    }
+
+    // Header actions
+    actions.innerHTML = "";
+    const pauseBtn = document.createElement("button");
+    pauseBtn.type = "button";
+    pauseBtn.className = "pbtn";
+    pauseBtn.textContent = langPack.demoPause;
+
+    const resetBtn = document.createElement("button");
+    resetBtn.type = "button";
+    resetBtn.className = "pbtn";
+    resetBtn.textContent = langPack.demoReset;
+
+    const stopBtn = document.createElement("button");
+    stopBtn.type = "button";
+    stopBtn.className = "pbtn";
+    stopBtn.textContent = langPack.demoStop;
+
+    actions.appendChild(pauseBtn);
+    actions.appendChild(resetBtn);
+    actions.appendChild(stopBtn);
+
+    // Interactive HUD
+    hud.innerHTML = "";
+    hud.classList.remove("step-hidden");
+    canvas.style.cursor = "grab";
+
+    function triggerReset() {
+      pendingReset = true;
+      readbackDirty = true;
+      renderFrame(false);
+    }
+
+    function addSlider(labelText, min, max, step, initVal, fmtFn, onChange) {
+      const wrap = document.createElement("label");
+      wrap.className = "demo-ctrl";
+      const lbl = document.createElement("span");
+      lbl.className = "demo-ctrl-label";
+      lbl.textContent = labelText;
+      const input = document.createElement("input");
+      input.type = "range";
+      input.className = "demo-range";
+      input.min = String(min);
+      input.max = String(max);
+      input.step = String(step);
+      input.value = String(initVal);
+      const val = document.createElement("span");
+      val.className = "demo-ctrl-val";
+      val.textContent = fmtFn(initVal);
+      input.addEventListener("input", () => {
+        const v = parseFloat(input.value);
+        val.textContent = fmtFn(v);
+        onChange(v);
+      });
+      wrap.appendChild(lbl);
+      wrap.appendChild(input);
+      wrap.appendChild(val);
+      hud.appendChild(wrap);
+      return {
+        wrap,
+        input,
+        set(v) {
+          input.value = String(v);
+          val.textContent = fmtFn(v);
+        }
+      };
+    }
+
+    function addCheck(labelText, initChecked, onChange) {
+      const wrap = document.createElement("label");
+      wrap.className = "demo-ctrl demo-ctrl-check";
+      const chk = document.createElement("input");
+      chk.type = "checkbox";
+      chk.checked = initChecked;
+      chk.addEventListener("change", () => onChange(chk.checked));
+      const lbl = document.createElement("span");
+      lbl.textContent = labelText;
+      wrap.appendChild(chk);
+      wrap.appendChild(lbl);
+      hud.appendChild(wrap);
+      return { input: chk, wrap };
+    }
+
+    // 1. 3-Scene Switcher
+    const scenGroup = document.createElement("div");
+    scenGroup.className = "demo-mode-group";
+    const scenLabels = ja
+      ? ["① 1×3×1 異方性5段タワー", "② 2D レンガ壁＋キネマティック衝突体", "③ 3D 14剛体ピラミッド"]
+      : ["1. 1×3×1 Anisotropic 5-Tier Tower", "2. 2D Brick Wall + Kinematic Pusher", "3. 3D 14-Body Pyramid"];
+    const scenBtns = scenLabels.map((txt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (idx === state.scenario ? " active" : "");
+      btn.textContent = txt;
+      btn.addEventListener("click", () => {
+        state.scenario = idx;
+        Object.assign(state, SCEN_CAMERAS[idx]);
+        syncControls();
+        triggerReset();
+      });
+      scenGroup.appendChild(btn);
+      return btn;
+    });
+    hud.appendChild(scenGroup);
+
+    // 2. Solver Switcher (Colored 4-Phase PGS vs CSR-Jacobi 1.0 vs CSR-Jacobi 0.25)
+    const solverGroup = document.createElement("div");
+    solverGroup.className = "demo-mode-group";
+    const solverLabels = ja
+      ? ["多様体彩色 4フェーズ PGS", "CSR-Jacobi (ω=1.0・発散)", "CSR-Jacobi (ω=0.25・緩和)"]
+      : ["Colored 4-Phase PGS", "CSR-Jacobi (ω=1.0)", "CSR-Jacobi (ω=0.25)"];
+    const solverBtns = solverLabels.map((txt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (idx === state.solverMode ? " active" : "");
+      btn.textContent = txt;
+      btn.addEventListener("click", () => {
+        state.solverMode = idx;
+        syncControls();
+        triggerReset();
+      });
+      solverGroup.appendChild(btn);
+      return btn;
+    });
+    hud.appendChild(solverGroup);
+
+    // 3. Scene 1 Kinematic Pusher Controls
+    const kinGroup = document.createElement("div");
+    kinGroup.className = "demo-mode-group";
+    const kinLabels = ja
+      ? ["自動往復押出", "手動プッシュ", "静止待機"]
+      : ["Auto Oscillate", "Manual Push", "Hold Still"];
+    const kinModeBtns = kinLabels.map((txt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (idx === state.kinMode ? " active" : "");
+      btn.textContent = txt;
+      btn.addEventListener("click", () => {
+        state.kinMode = idx;
+        state.kinPushActive = false;
+        syncControls();
+      });
+      kinGroup.appendChild(btn);
+      return btn;
+    });
+    const pushBtn = document.createElement("button");
+    pushBtn.type = "button";
+    pushBtn.className = "pbtn";
+    pushBtn.textContent = ja ? "▶ 押し出す (長押し)" : "▶ Push Wall (Hold)";
+    pushBtn.addEventListener("pointerdown", () => {
+      state.kinMode = 1;
+      state.kinPushActive = true;
+      syncControls();
+    });
+    const releasePush = () => {
+      if (state.kinPushActive) {
+        state.kinPushActive = false;
+        syncControls();
+      }
+    };
+    pushBtn.addEventListener("pointerup", releasePush);
+    pushBtn.addEventListener("pointerleave", releasePush);
+    pushBtn.addEventListener("pointercancel", releasePush);
+    kinGroup.appendChild(pushBtn);
+    hud.appendChild(kinGroup);
+
+    // 4. Interactive Sliders
+    const subSlider = addSlider(
+      ja ? "サブステップ N_sub" : "Substeps N_sub",
+      1, 16, 1, state.nSub,
+      (v) => String(Math.round(v)),
+      (v) => { state.nSub = Math.round(v); readbackDirty = true; }
+    );
+    const alphaSlider = addSlider(
+      ja ? "コンプライアンス α" : "Compliance α",
+      0.000, 0.020, 0.001, state.compliance,
+      (v) => Number(v).toFixed(3),
+      (v) => { state.compliance = v; readbackDirty = true; }
+    );
+    const muSSlider = addSlider(
+      ja ? "静摩擦 μ_s" : "Static μ_s",
+      0.00, 1.20, 0.05, state.muS,
+      (v) => Number(v).toFixed(2),
+      (v) => { state.muS = v; readbackDirty = true; }
+    );
+    const muKSlider = addSlider(
+      ja ? "動摩擦 μ_k" : "Kinetic μ_k",
+      0.00, 1.20, 0.05, state.muK,
+      (v) => Number(v).toFixed(2),
+      (v) => { state.muK = v; readbackDirty = true; }
+    );
+    const kinSpeedSlider = addSlider(
+      ja ? "押出速度 v_kin" : "Push Speed v_kin",
+      0.2, 3.5, 0.1, state.kinSpeed,
+      (v) => Number(v).toFixed(1),
+      (v) => { state.kinSpeed = v; }
+    );
+
+    // 5. Checkboxes
+    const graphCtrl = addCheck(ja ? "接触多様体色グラフ表示" : "Manifold Color Graph", state.showColorGraph, (v) => {
+      state.showColorGraph = v;
+      if (!state.running) renderFrame(false);
+    });
+    const neutralCtrl = addCheck(ja ? "グラフ強調（剛体淡色）" : "Highlight Graph", state.neutralBodies, (v) => {
+      state.neutralBodies = v;
+      if (!state.running) renderFrame(false);
+    });
+
+    // 6. Pedagogical Presets
+    const presetGroup = document.createElement("div");
+    presetGroup.className = "demo-mode-group";
+    function addPreset(labelText, applyFn) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn";
+      btn.textContent = labelText;
+      btn.addEventListener("click", () => {
+        applyFn();
+        syncControls();
+        triggerReset();
+      });
+      presetGroup.appendChild(btn);
+      return btn;
+    }
+    const pTowerPgs = addPreset(ja ? "異方性タワー PGS (岩盤)" : "Tower Colored PGS", () => {
+      state.scenario = 0; state.solverMode = 0; state.nSub = 10; state.compliance = 0.0;
+      state.showColorGraph = true; state.neutralBodies = false;
+      Object.assign(state, SCEN_CAMERAS[0]);
+    });
+    const pTowerJac = addPreset(ja ? "異方性タワー Jacobi (爆発)" : "Tower CSR-Jacobi", () => {
+      state.scenario = 0; state.solverMode = 1; state.nSub = 10; state.compliance = 0.0;
+      state.showColorGraph = true; state.neutralBodies = false;
+      Object.assign(state, SCEN_CAMERAS[0]);
+    });
+    const pWallKin = addPreset(ja ? "2D壁＋キネマティック押出" : "2D Wall + Pusher", () => {
+      state.scenario = 1; state.solverMode = 0; state.nSub = 10; state.compliance = 0.0;
+      state.kinMode = 0; state.kinSpeed = 1.4; state.showColorGraph = true; state.neutralBodies = false;
+      Object.assign(state, SCEN_CAMERAS[1]);
+    });
+    const pPyrGraph = addPreset(ja ? "3Dピラミッド (グラフ強調)" : "3D Pyramid Graph", () => {
+      state.scenario = 2; state.solverMode = 0; state.nSub = 10; state.compliance = 0.0;
+      state.showColorGraph = true; state.neutralBodies = true;
+      Object.assign(state, SCEN_CAMERAS[2]);
+    });
+    hud.appendChild(presetGroup);
+
+    // 7. Legend & Live Telemetry
+    const legendBar = document.createElement("div");
+    legendBar.className = "demo-legend";
+    legendBar.innerHTML =
+      `<span class="demo-legend-item"><span class="demo-swatch" style="color:#129480"></span>c0</span> ` +
+      `<span class="demo-legend-item"><span class="demo-swatch" style="color:#d64d3d"></span>c1</span> ` +
+      `<span class="demo-legend-item"><span class="demo-swatch" style="color:#e09424"></span>c2</span> ` +
+      `<span class="demo-legend-item"><span class="demo-swatch" style="color:#3370c7"></span>c3</span> ` +
+      `<span class="demo-legend-item"><span class="demo-swatch" style="color:#8a52b8"></span>c4</span> ` +
+      `<span class="demo-legend-item"><span class="demo-swatch" style="color:#29a357"></span>c5</span> ` +
+      `<span class="demo-legend-item">${ja ? "右上: 色バケット分布＆点単位比 / 中段: 最上段高さ(緑/赤)＆貫通(橙) / 下段: log₁₀|M M̃−1|(緑)＆KE(青)" : "Top: Color Buckets & Pt Ratio / Mid: Top-Y & Max Pen / Bot: log₁₀|M M̃−1| & KE"}</span>`;
+    hud.appendChild(legendBar);
+
+    telemetryEl = document.createElement("div");
+    telemetryEl.className = "demo-telemetry";
+    telemetryEl.textContent = ja ? "GPU 6ステージ並列物理・グラフ彩色計測読込中…" : "Reading 6-stage zero-atomic parallel physics telemetry…";
+    hud.appendChild(telemetryEl);
+
+    function syncControls() {
+      scenBtns.forEach((b, i) => b.classList.toggle("active", i === state.scenario));
+      solverBtns.forEach((b, i) => b.classList.toggle("active", i === state.solverMode));
+      kinModeBtns.forEach((b, i) => b.classList.toggle("active", i === state.kinMode));
+      pushBtn.classList.toggle("active", state.kinPushActive);
+
+      kinGroup.style.display            = state.scenario === 1 ? "" : "none";
+      kinSpeedSlider.wrap.style.display = state.scenario === 1 ? "" : "none";
+
+      subSlider.set(state.nSub);
+      alphaSlider.set(state.compliance);
+      muSSlider.set(state.muS);
+      muKSlider.set(state.muK);
+      kinSpeedSlider.set(state.kinSpeed);
+      graphCtrl.input.checked   = state.showColorGraph;
+      neutralCtrl.input.checked = state.neutralBodies;
+
+      pTowerPgs.classList.toggle("active", state.scenario === 0 && state.solverMode === 0);
+      pTowerJac.classList.toggle("active", state.scenario === 0 && state.solverMode === 1);
+      pWallKin.classList.toggle("active",  state.scenario === 1 && state.solverMode === 0);
+      pPyrGraph.classList.toggle("active", state.scenario === 2 && state.neutralBodies);
+    }
+    syncControls();
+
+    // Pointer interaction: pure PGA camera orbit drag + wheel zoom
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    function onPointerDown(ev) {
+      ev.preventDefault();
+      dragging = true;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      canvas.style.cursor = "grabbing";
+      if (canvas.setPointerCapture) {
+        try { canvas.setPointerCapture(ev.pointerId); } catch (_) {}
+      }
+    }
+    function onPointerMove(ev) {
+      if (!dragging) return;
+      const dx = ev.clientX - lastX;
+      const dy = ev.clientY - lastY;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      state.camYaw -= dx * 0.008;
+      if (state.camYaw > YAW_WRAP) state.camYaw -= 2 * YAW_WRAP;
+      if (state.camYaw < -YAW_WRAP) state.camYaw += 2 * YAW_WRAP;
+      state.camPitch = Math.max(-1.20, Math.min(-0.04, state.camPitch - dy * 0.007));
+      if (!state.running) renderFrame(false);
+    }
+    function onPointerUp(ev) {
+      if (!dragging) return;
+      dragging = false;
+      canvas.style.cursor = "grab";
+      if (canvas.releasePointerCapture) {
+        try { canvas.releasePointerCapture(ev.pointerId); } catch (_) {}
+      }
+    }
+    function onWheel(ev) {
+      ev.preventDefault();
+      state.camDist = Math.max(3.4, Math.min(15.0, state.camDist + ev.deltaY * 0.004));
+      if (!state.running) renderFrame(false);
+    }
+    canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("pointermove", onPointerMove);
+    canvas.addEventListener("pointerup", onPointerUp);
+    canvas.addEventListener("pointercancel", onPointerUp);
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+
+    loop = makeLoop(() => {
+      renderFrame(true);
+    });
+
+    pauseBtn.addEventListener("click", () => {
+      state.running = !state.running;
+      if (state.running) {
+        pauseBtn.textContent = langPack.demoPause;
+        loop.start();
+      } else {
+        pauseBtn.textContent = langPack.demoResume;
+        loop.pause();
+        renderFrame(false);
+      }
+    });
+
+    resetBtn.addEventListener("click", () => {
+      const keepScen = state.scenario;
+      const keepSolv = state.solverMode;
+      Object.assign(state, DEFAULT_STATE);
+      state.scenario = keepScen;
+      state.solverMode = keepSolv;
+      Object.assign(state, SCEN_CAMERAS[keepScen]);
+      pauseBtn.textContent = langPack.demoPause;
+      syncControls();
+      triggerReset();
+      loop.start();
+    });
+
+    stopBtn.addEventListener("click", () => {
+      stopToPreview();
+    });
+
+    let ro = null;
+    if (typeof global.ResizeObserver === "function") {
+      ro = new global.ResizeObserver(() => {
+        if (!destroyed) renderFrame(false);
+      });
+      ro.observe(canvas);
+    }
+
+    renderFrame(false);
+    loop.start();
+
+    return {
+      destroy() {
+        destroyed = true;
+        loop.destroy();
+        canvas.removeEventListener("pointerdown", onPointerDown);
+        canvas.removeEventListener("pointermove", onPointerMove);
+        canvas.removeEventListener("pointerup", onPointerUp);
+        canvas.removeEventListener("pointercancel", onPointerUp);
+        canvas.removeEventListener("wheel", onWheel);
+        if (ro) {
+          ro.disconnect();
+          ro = null;
+        }
+        [ paramsBuf, bodiesBuf, broadBuf, candMfBuf, manifoldsBuf
+        , csrBuf, bucketsBuf, telBuf, readbackBuf
+        ].forEach((b) => {
+          if (b) {
+            try { b.destroy(); } catch (_) {}
+          }
+        });
+      }
+    };
+  });
+
   global.Pfr3dDemoHost = {
     ABI,
     isWebGPUAvailable,

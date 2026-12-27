@@ -238,27 +238,18 @@ fn plane_join_unit_point(pl: vec4<f32>, p: vec3<f32>) -> f32 {
 fn clip_edge_pt(pl: vec4<f32>, pa: vec3<f32>, pb: vec3<f32>) -> vec4<f32> {
     let b0: bool = ((pb.x < pa.x) || ((pb.x == pa.x) && ((pb.y < pa.y) || ((pb.y == pa.y) && (pb.z < pa.z)))));
     let t1: f32 = select(pb.x, pa.x, b0);
-    let t2: f32 = select(pa.x, pb.x, b0);
-    let t3: f32 = (t1 - t2);
-    let t4: f32 = select(pb.y, pa.y, b0);
-    let t5: f32 = select(pa.y, pb.y, b0);
-    let t6: f32 = ((t4 * t2) - (t1 * t5));
-    let t7: f32 = select(pb.z, pa.z, b0);
-    let t8: f32 = select(pa.z, pb.z, b0);
-    let t9: f32 = ((t7 * t2) - (t1 * t8));
-    let t10: f32 = (t4 - t5);
-    let t11: f32 = (t7 - t8);
-    let t12: f32 = (1.0 / (((pl.x * t3) + (pl.y * t10)) + (pl.z * t11)));
-    let t13: f32 = ((t7 * t5) - (t4 * t8));
-    let t14: f32 = (pl.x * t2);
-    let t15: f32 = (pl.y * t5);
-    let t16: f32 = (pl.z * t8);
-    let t17: f32 = (pl.x * t1);
-    let t18: f32 = (pl.y * t4);
-    let t19: f32 = (pl.z * t7);
-    let t20: f32 = (1.0 / (((((t17 + t18) + t19) - t14) - t15) - t16));
-    let t21: f32 = select((-((((pl.w + t14) + t15) + t16) * t20)), ((((pl.w + t17) + t18) + t19) * t20), b0);
-    return vec4<f32>((-((((pl.w * t3) - (pl.y * t6)) - (pl.z * t9)) * t12)), ((((pl.z * t13) - (pl.w * t10)) - (pl.x * t6)) * t12), (-((((pl.w * t11) + (pl.x * t9)) + (pl.y * t13)) * t12)), t21);
+    let t2: f32 = select(pb.y, pa.y, b0);
+    let t3: f32 = select(pb.z, pa.z, b0);
+    let t4: f32 = (((pl.w + (pl.x * t1)) + (pl.y * t2)) + (pl.z * t3));
+    let t5: f32 = select(pa.x, pb.x, b0);
+    let t6: f32 = select(pa.y, pb.y, b0);
+    let t7: f32 = select(pa.z, pb.z, b0);
+    let t8: f32 = (((pl.w + (pl.x * t5)) + (pl.y * t6)) + (pl.z * t7));
+    let t9: f32 = (1.0 / (t4 + (-t8)));
+    let t10: f32 = (t4 * t9);
+    let t11: f32 = (t8 * t9);
+    let t12: f32 = select((-t11), t10, b0);
+    return vec4<f32>(((t10 * t5) - (t11 * t1)), ((t10 * t6) - (t11 * t2)), ((t10 * t7) - (t11 * t3)), t12);
 }
 
 // @PGA.ProjAABB: Matrix-free perspective projection pnorm((O v P) ^ Pi_img)
