@@ -13,6 +13,8 @@ window.BookEngine.registerChapter("part1_ch01", "en", [
   ">",
   "> The abstract algebra of Chapters 1–3 is the foundation that lets us derive this engine systematically by algebraic calculation from specifications rather than assembling ad-hoc code.",
   "",
+  "![Static preview of the completed MVP \"The PFR3D Showcase\" (Chapter 17 `DEMO.Ch17MVP`, generated from the three-tier Haskell EDSL: anisotropic rigid-body tower × 2-link CGA-IK arm × custom Compute Shader tiled rasterizer)](./demos/previews/ch17_mvp.svg)",
+  "",
   "Why start from **Allegory Theory (the algebra of relations)** rather than sets and functions? In a 3D engine, many starting specifications are inherently nondeterministic or partial relations. Examples include Snell's law of refraction stated at the rational stage before square roots exist (where total internal reflection yields an empty output), the Coulomb friction cone unifying static and kinetic friction, the one-sided tolerance verification $f_{\\text{gpu}} \\subseteq T_\\varepsilon \\circ f_{\\text{ref}}$ allowing FP32 rounding error, and the conflict-freedom specification $K \\cap \\ker.\\chi \\subseteq \\mathrm{id}_{\\mathcal{M}}$ for a parallel physics solver. None of these fits naturally into equations between total functions alone. Taking an Allegory as our foundation lets us calculate seamlessly across **nondeterministic geometric and physical specifications** and **deterministic functional implementations** using the very same algebraic laws.",
   "",
   "> **Three-Line Chapter Summary**",

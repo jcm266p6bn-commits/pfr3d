@@ -13,6 +13,8 @@ window.BookEngine.registerChapter("part1_ch01", "ja", [
   ">",
   "> 第1〜3章の抽象代数は、このエンジンを「場当たり的なコードの寄せ集め」ではなく、仕様から代数変形だけで導出するための土台である。",
   "",
+  "![完成 MVP「The PFR3D Showcase」の静止プレビュー（第17章 `DEMO.Ch17MVP`・Haskell 3階層 EDSL 生成：異方性剛体タワー × 2リンク CGA-IK アーム × 自前 Compute Shader タイルラスタライザ）](./demos/previews/ch17_mvp.svg)",
+  "",
   "なぜ集合や関数からではなく **関係（relation）の代数＝Allegory** から出発するのか。3D エンジンの世界では、出発点となる仕様の多くが本質的に非決定的、あるいは部分的な関係だからである。たとえば、平方根をまだ持たない有理段階で書く Snell の屈折法則（全反射では出力が空になる）、静摩擦と動摩擦を束ねる Coulomb 摩擦円錐、FP32 の丸め誤差を許す片側許容検証 $f_{\\text{gpu}} \\subseteq T_\\varepsilon \\circ f_{\\text{ref}}$、あるいは並列物理ソルバの競合不在条件 $K \\cap \\ker.\\chi \\subseteq \\mathrm{id}_{\\mathcal{M}}$ は、いずれも関数の等式だけでは素直に書けない。関係の代数である Allegory を土台に据えれば、こうした **非決定的な幾何・物理仕様** と **決定的な関数実装** をまったく同じ代数法則の上でシームレスに計算できる。",
   "",
   "> **この章の3行サマリ**",

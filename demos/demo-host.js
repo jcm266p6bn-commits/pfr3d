@@ -210,7 +210,8 @@
       demoStop: "Stop",
       demoLoading: "Loading shader…",
       demoPlaceholderNote: "",
-      demoFallbackGuide: "Interactive WebGPU demos require HTTPS or a local server (e.g., python3 -m http.server)."
+      demoFallbackGuide: "Interactive WebGPU demos require HTTPS or a local server (e.g., http://localhost:... via python3 -m http.server).",
+      demoFallbackGuideNoGpu: "WebGPU (navigator.gpu) is unavailable in this browser/OS environment. Please try Google Chrome, Microsoft Edge, or Safari on macOS 26 or later."
     };
 
     const badgeEl = containerEl.querySelector(".demo-badge");
@@ -278,7 +279,10 @@
             });
           });
         } else {
-          guideEl.textContent = lp.demoFallbackGuide;
+          const isSec = Boolean(global.isSecureContext);
+          guideEl.textContent = (isSec && lp.demoFallbackGuideNoGpu)
+            ? lp.demoFallbackGuideNoGpu
+            : lp.demoFallbackGuide;
           guideEl.classList.remove("step-hidden");
         }
         return;
@@ -314,6 +318,11 @@
           device.destroy();
           return;
         }
+        device.addEventListener("uncapturederror", (ev) => {
+          if (typeof console !== "undefined" && console.error) {
+            console.error("[Pfr3dDemoHost WebGPU]", spec.id, ev && ev.error ? ev.error.message : ev);
+          }
+        });
         const wgsl = spec.shader ? await fetchShaderSource(spec.shader) : "";
         if (instance.destroyed) {
           device.destroy();
@@ -6167,6 +6176,1163 @@
         [ paramsBuf, bodiesBuf, broadBuf, candMfBuf, manifoldsBuf
         , csrBuf, bucketsBuf, telBuf, readbackBuf
         ].forEach((b) => {
+          if (b) {
+            try { b.destroy(); } catch (_) {}
+          }
+        });
+      }
+    };
+  });
+
+  /* ========================================================================
+     DEMO.Ch17MVP — Completed MVP "The PFR3D Showcase"
+     14-Stage Single-CommandEncoder Zero-Copy, Zero-Atomic, Zero-mat4x4 Engine
+     (Chapter 17 §§17.1-17.5, Design 03 §2.4d, ch17_mvp.wgsl)
+     ======================================================================== */
+  registerDemo("DEMO.Ch17MVP", async function createCh17MVPDemo(ctx) {
+    const {
+      canvas,
+      hud,
+      actions,
+      device,
+      wgsl,
+      langPack,
+      resizeCanvasCapped: capSize,
+      createCoarseLoop: makeLoop,
+      stopToPreview
+    } = ctx;
+
+    const ja = isJapaneseLang(langPack);
+    const context = canvas.getContext("webgpu");
+    if (!context) throw new Error("Failed to acquire WebGPU canvas context.");
+    const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
+    context.configure({
+      device,
+      format: canvasFormat,
+      alphaMode: "opaque"
+    });
+
+    const shaderModule = device.createShaderModule({
+      label: "DEMO.Ch17MVP (14-Stage Zero-Copy Zero-Atomic Showcase WGSL)",
+      code: wgsl
+    });
+
+    const compInfo = await shaderModule.getCompilationInfo();
+    const errors = compInfo.messages.filter((m) => m.type === "error");
+    if (errors.length > 0) {
+      throw new Error("WGSL compilation error: " + errors.map((e) => `L${e.lineNum}: ${e.message}`).join("; "));
+    }
+
+    function mkCompute(entryPoint) {
+      return device.createComputePipeline({
+        label: "ch17_" + entryPoint,
+        layout: "auto",
+        compute: { module: shaderModule, entryPoint }
+      });
+    }
+
+    // 14-Stage Frame DAG Pipelines (Stage A: 1, Stage B: 6, Stage C: 6, Stage D: 1)
+    const pipeA1     = mkCompute("stage_a1_ik_kinematic");
+    const pipeB1     = mkCompute("stage_b1_broadphase");
+    const pipeB2a    = mkCompute("stage_b2a_narrow_eval");
+    const pipeB2b    = mkCompute("stage_b2b_narrow_compact");
+    const pipeB3     = mkCompute("stage_b3_build_csr");
+    const pipeB4     = mkCompute("stage_b4_mis_color");
+    const pipeB5     = mkCompute("stage_b5_color_bucket");
+    const pipeB6Pgs  = mkCompute("stage_b6_fourphase_solve");
+    const pipeB6Jac  = mkCompute("stage_b6_jacobi_csr");
+    const pipeC1a    = mkCompute("stage_c1a_build_tlas");
+    const pipeC1b    = mkCompute("stage_c1b_geom_setup");
+    const pipeC2a    = mkCompute("stage_c2a_scan_blocks");
+    const pipeC2b    = mkCompute("stage_c2b_scan_sums");
+    const pipeC2c    = mkCompute("stage_c2c_add_offsets");
+    const pipeC3     = mkCompute("stage_c3_par_expand");
+    const pipeC4a    = mkCompute("stage_c4a_radix_hist");
+    const pipeC4b    = mkCompute("stage_c4b_scan_blocks");
+    const pipeC4c    = mkCompute("stage_c4c_scan_sums");
+    const pipeC4d    = mkCompute("stage_c4d_add_offsets");
+    const pipeC4e    = mkCompute("stage_c4e_radix_scatter");
+    const pipeC5a    = mkCompute("stage_c5a_clear_ranges");
+    const pipeC5b    = mkCompute("stage_c5b_tile_ranges");
+    const pipeC6     = mkCompute("stage_c6_tile_raster_shade");
+    const pipeD1     = mkCompute("stage_d1_telemetry_pack");
+
+    const blitPipeline = device.createRenderPipeline({
+      label: "ch17_fs_blit",
+      layout: "auto",
+      vertex: { module: shaderModule, entryPoint: "vs_fullscreen" },
+      fragment: {
+        module: shaderModule,
+        entryPoint: "fs_blit",
+        targets: [{ format: canvasFormat }]
+      },
+      primitive: { topology: "triangle-list" }
+    });
+
+    // Exact shared SoA ABI capacities (@ENG.UnifiedABIDef, @ENG.Budget60fps)
+    const MAX_SLOTS    = 1024;
+    const MAX_PAIRS    = 131072;
+    const MAX_RADIX_G  = MAX_PAIRS / 256; // 512
+    const MAX_HIST_LEN = 16 * MAX_RADIX_G; // 8,192
+    const MAX_TILES    = 16384;
+
+    // 256 B O(1) CPU -> GPU Uniform payload (@ENG.CoarseFineSplit(2))
+    const paramsRaw = new ArrayBuffer(256);
+    const paramsU32 = new Uint32Array(paramsRaw);
+    const paramsF32 = new Float32Array(paramsRaw);
+    const paramsBuf = device.createBuffer({
+      label: "ch17_FrameParams_256B",
+      size: 256,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+    });
+
+    // 4 static RadixPassUniform buffers (bitShift = 16, 20, 24, 28)
+    const passUniformBufs = [16, 20, 24, 28].map((shift, idx) => {
+      const b = device.createBuffer({
+        label: "ch17_RadixPass_" + idx,
+        size: 16,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+      });
+      device.queue.writeBuffer(b, 0, new Uint32Array([shift, 0, 0, 0]));
+      return b;
+    });
+
+    function mkStorage(label, size, extraUsage) {
+      return device.createBuffer({
+        label: "ch17_" + label,
+        size,
+        usage: GPUBufferUsage.STORAGE | (extraUsage || 0)
+      });
+    }
+
+    // Unified Zero-Copy Ping-Pong & Physics/Raster Working Buffers
+    const bodySoAA        = mkStorage("BodySoA_A", 3552);
+    const bodySoAB        = mkStorage("BodySoA_B", 3552);
+    const sphSlotsBuf     = mkStorage("SphSlots", 4 * 48);
+    const broadBuf        = mkStorage("BroadBuf", 3600);
+    const candMfBuf       = mkStorage("CandMfBuf", 62480);
+    const mfBufIn         = mkStorage("ManifoldBuf", 38928);
+    const mfBufOut        = mkStorage("ManifoldBuf_out", 38928);
+    const csrBuf          = mkStorage("CSRBuf", 3344);
+    const colorStateBuf   = mkStorage("ColorState", 672);
+    const colorBucketsBuf = mkStorage("ColorBuckets", 2624);
+    const sceneTlasBuf    = mkStorage("SceneTlas", 1616);
+    const triSlotsBuf     = mkStorage("TriSlots", MAX_SLOTS * 112);
+    const slotCountsBuf   = mkStorage("SlotCounts", (MAX_SLOTS + 4) * 4);
+    const slotLocScanBuf  = mkStorage("SlotLocalScan", (MAX_SLOTS + 4) * 4);
+    const slotBlkSumsBuf  = mkStorage("SlotBlockSums", 64);
+    const slotBlkOffsBuf  = mkStorage("SlotBlockOffs", 64);
+    const slotOffsetsBuf  = mkStorage("SlotOffsets", (MAX_SLOTS + 4) * 4);
+    const pipeMetaBuf     = mkStorage("PipeMeta", 64);
+    const indirectBuf     = mkStorage("IndirectArgs", 64, GPUBufferUsage.INDIRECT);
+    const pairsA          = mkStorage("Pairs_A", MAX_PAIRS * 4);
+    const pairsB          = mkStorage("Pairs_B", MAX_PAIRS * 4);
+    const localRanksBuf   = mkStorage("LocalRanks", MAX_PAIRS * 4);
+    const blockCountsBuf  = mkStorage("BlockCounts", MAX_HIST_LEN * 4);
+    const blockLocScanBuf = mkStorage("BlockLocalScan", MAX_HIST_LEN * 4);
+    const blockOffsetsBuf = mkStorage("BlockOffsets", MAX_HIST_LEN * 4);
+    const histSumsBuf     = mkStorage("HistSums", 512 * 4);
+    const histOffsBuf     = mkStorage("HistOffs", 512 * 4);
+    const tileRangesBuf   = mkStorage("TileRanges", MAX_TILES * 8);
+    const telemetryBuf    = mkStorage("TelemetryOut_96B", 96, GPUBufferUsage.COPY_SRC);
+
+    // Double-Buffered Asynchronous Readback Staging Pair (96 B each, @ENG.AsyncTelemetry)
+    const readbackBufs = [0, 1].map((slot) => device.createBuffer({
+      label: "ch17_Readback_" + slot,
+      size: 96,
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
+    }));
+    const readbackBusy = [false, false];
+    let rbWriteParity = 0;
+
+    function mkBG(pipeline, bufs) {
+      return device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: bufs.map((buffer, binding) => ({ binding, resource: { buffer } }))
+      });
+    }
+
+    // Static Bind Groups matching exact 14-Stage Frame DAG (@ENG.FrameDAGDef)
+    const bgA1    = mkBG(pipeA1,    [paramsBuf, bodySoAA, bodySoAB, sphSlotsBuf]);
+    const bgB1    = mkBG(pipeB1,    [paramsBuf, bodySoAB, broadBuf]);
+    const bgB2a   = mkBG(pipeB2a,   [bodySoAB, broadBuf, candMfBuf]);
+    const bgB2b   = mkBG(pipeB2b,   [candMfBuf, mfBufIn]);
+    const bgB3    = mkBG(pipeB3,    [bodySoAB, mfBufIn, csrBuf]);
+    const bgB4    = mkBG(pipeB4,    [bodySoAB, mfBufIn, csrBuf, colorStateBuf]);
+    const bgB5    = mkBG(pipeB5,    [mfBufIn, colorStateBuf, colorBucketsBuf]);
+    const bgB6Pgs = mkBG(pipeB6Pgs, [paramsBuf, bodySoAB, mfBufIn, colorBucketsBuf, bodySoAA, mfBufOut]);
+    const bgB6Jac = mkBG(pipeB6Jac, [paramsBuf, bodySoAB, mfBufIn, csrBuf, bodySoAA, mfBufOut]);
+    const bgC1a   = mkBG(pipeC1a,   [bodySoAA, mfBufOut, colorBucketsBuf, sceneTlasBuf]);
+    const bgC1b   = mkBG(pipeC1b,   [paramsBuf, bodySoAA, sphSlotsBuf, triSlotsBuf, slotCountsBuf]);
+    const bgC2a   = mkBG(pipeC2a,   [paramsBuf, slotCountsBuf, slotLocScanBuf, slotBlkSumsBuf]);
+    const bgC2b   = mkBG(pipeC2b,   [paramsBuf, slotCountsBuf, slotBlkSumsBuf, slotBlkOffsBuf, slotOffsetsBuf, pipeMetaBuf, indirectBuf]);
+    const bgC2c   = mkBG(pipeC2c,   [paramsBuf, slotLocScanBuf, slotBlkOffsBuf, slotOffsetsBuf]);
+    const bgC3    = mkBG(pipeC3,    [paramsBuf, slotOffsetsBuf, triSlotsBuf, sphSlotsBuf, pipeMetaBuf, pairsA]);
+    const bgC4b   = mkBG(pipeC4b,   [blockCountsBuf, pipeMetaBuf, blockLocScanBuf, histSumsBuf]);
+    const bgC4c   = mkBG(pipeC4c,   [histSumsBuf, pipeMetaBuf, histOffsBuf]);
+    const bgC4d   = mkBG(pipeC4d,   [blockLocScanBuf, histOffsBuf, pipeMetaBuf, blockOffsetsBuf]);
+    const bgC4Passes = [0, 1, 2, 3].map((pIdx) => {
+      const kIn  = (pIdx % 2 === 0) ? pairsA : pairsB;
+      const kOut = (pIdx % 2 === 0) ? pairsB : pairsA;
+      return {
+        bg4a: mkBG(pipeC4a, [passUniformBufs[pIdx], kIn, pipeMetaBuf, blockCountsBuf, localRanksBuf]),
+        bg4e: mkBG(pipeC4e, [passUniformBufs[pIdx], kIn, blockOffsetsBuf, localRanksBuf, pipeMetaBuf, kOut])
+      };
+    });
+    const bgC5a = mkBG(pipeC5a, [paramsBuf, tileRangesBuf]);
+    const bgC5b = mkBG(pipeC5b, [pairsA, pipeMetaBuf, tileRangesBuf]);
+    const bgD1  = mkBG(pipeD1,  [paramsBuf, bodySoAA, mfBufOut, colorBucketsBuf, tileRangesBuf, pipeMetaBuf, telemetryBuf]);
+
+    let outPixelsBuf = null;
+    let outPixelsCap = 0;
+    let bgC6 = null;
+    let bgBlit = null;
+
+    function ensureOutPixels(w, h) {
+      const needed = Math.max(4, w * h * 4);
+      if (outPixelsBuf && needed <= outPixelsCap) return;
+      if (outPixelsBuf) {
+        try { outPixelsBuf.destroy(); } catch (_) {}
+      }
+      outPixelsCap = needed;
+      outPixelsBuf = mkStorage("OutPixels", outPixelsCap);
+      bgC6   = mkBG(pipeC6, [paramsBuf, bodySoAA, sceneTlasBuf, triSlotsBuf, sphSlotsBuf, pairsA, tileRangesBuf, outPixelsBuf]);
+      bgBlit = mkBG(blitPipeline, [paramsBuf, outPixelsBuf]);
+    }
+
+    // 3 switchM + ScLERP camera presets scaled cleanly for 5..8 tower tiers (@ENG.ReplayDeterminism(2))
+    const YAW_WRAP = 3.182597878;
+    function getCamPreset(presetIdx, tiers) {
+      const extra = Math.max(0, (tiers || 6) - 5);
+      if (presetIdx === 1) {
+        return { yaw: -0.46, pitch: -0.14, dist: 6.2 + 0.55 * extra, lookX: -0.05, lookY: 2.40 + 0.38 * extra }; // 1: Tower Close-up
+      }
+      if (presetIdx === 2) {
+        return { yaw:  0.04, pitch: -0.07, dist: 7.8 + 0.50 * extra, lookX: -0.95, lookY: 2.35 + 0.25 * extra }; // 2: IK Side View
+      }
+      return { yaw:  0.24, pitch: -0.20, dist: 9.2 + 0.85 * extra, lookX: -0.45, lookY: 2.25 + 0.35 * extra }; // 0: Overview
+    }
+
+    const INIT_CAM0 = getCamPreset(0, 6);
+    const DEFAULT_STATE = {
+      towerTiers: 6,
+      displayMode: 0,       // 0=GGX+Shadow, 1=TileHeat, 2=ColorOverlay, 3=ReverseZ
+      aaMode: 0,            // 0=2x2 MSAA (1/4 shadow rays), 1=Pure SSAA, 2=1x1
+      solverMode: 0,        // 0=Colored 4-Phase PGS, 1=CSR-Jacobi(1.0), 2=CSR-Jacobi(0.25)
+      nSub: 10,
+      compliance: 0.0,
+      muS: 0.55,
+      muK: 0.42,
+      restE: 0.15,
+      gravG: 9.81,
+      lightYaw: 0.58,
+      zNear: 0.25,
+      focal: 2.10,
+      showTileGrid: false,
+      showShadows: true,
+      ikAutoSweep: true,
+      ikSweepSpeed: 1.05,
+      ikSweepPhase: 0.0,
+      ikBranch: 0,          // 0=p+, 1=p-
+      ikTargX: -0.85,
+      ikTargY: 2.55,
+      pointerMode: 0,       // 0=Orbit Camera, 1=Drag IK Target
+      camPreset: 0,
+      camYaw: INIT_CAM0.yaw,
+      camPitch: INIT_CAM0.pitch,
+      camDist: INIT_CAM0.dist,
+      camLookX: INIT_CAM0.lookX,
+      camLookY: INIT_CAM0.lookY,
+      camSwitchActive: false,
+      camBlendU: 0.0,
+      camFrom: Object.assign({}, INIT_CAM0),
+      camTo: Object.assign({}, INIT_CAM0),
+      hostTime: 0.0,
+      running: true
+    };
+    const state = Object.assign({}, DEFAULT_STATE);
+
+    let destroyed = false;
+    let pendingReset = true;
+    let lastJacDiv = false;
+    let loop = null;
+    let telemetryEl = null;
+    let lastTelemetryHtml = "";
+    let lastFrameMs = 16.6;
+    let lastTickStamp = 0;
+    let lastReadbackMs = 0;
+    let readbackDirty = true;
+
+    function fmtExp(v) {
+      if (!isFinite(v)) return "NaN";
+      if (v === 0) return "0";
+      if (v < 1e-3 || v >= 1e4) return v.toExponential(1);
+      return v.toFixed(4);
+    }
+
+    function updateTelemetry(f32) {
+      if (!telemetryEl || destroyed) return;
+      const simTime    = f32[0];
+      const topY       = f32[1];
+      const maxPen     = f32[2];
+      const unitErr    = f32[3];
+      const totalKE    = f32[4];
+      const minJR      = f32[5];
+      const ikRawPSq   = f32[6];
+      const ikClamped  = f32[7] > 0.5;
+      const numMf      = Math.round(f32[8]);
+      const numCols    = Math.round(f32[9]);
+      const conflicts  = Math.round(f32[10]);
+      const zeroDrops  = f32[11] > 0.5;
+      const ptCols     = Math.round(f32[12]);
+      const maxDeg     = Math.round(f32[13]);
+      const jacDiv     = f32[15] > 0.5;
+      lastJacDiv       = jacDiv;
+      const pairsP     = Math.round(f32[16]);
+      const sumLoads   = Math.round(f32[17]);
+      const maxLoad    = Math.round(f32[18]);
+      const nonEmpty   = Math.round(f32[19]);
+      const totTiles   = Math.max(1, Math.round(f32[20]));
+      const fpsEst     = lastFrameMs > 0.5 ? Math.min(144, 1000.0 / lastFrameMs) : 60.0;
+
+      const solverBadge = state.solverMode === 0
+        ? `<strong style="color:#0f6e5e">${ja ? "彩色4フェーズPGS" : "Colored 4-Phase PGS"}</strong>`
+        : (jacDiv
+            ? `<strong style="color:#c93226">${ja ? "Jacobi 発散停止!" : "Jacobi DIVERGED!"}</strong>`
+            : `<strong style="color:${state.solverMode === 1 ? "#c93226" : "#b86b0e"}">CSR-Jacobi (ω=${state.solverMode === 1 ? "1.0" : "0.25"})</strong>`);
+
+      const confBadge = (conflicts === 0 && zeroDrops)
+        ? `<strong style="color:#0f6e5e">${ja ? "0競合・0脱落" : "0 conflicts · 0 drops"}</strong>`
+        : `<strong style="color:#c93226">CONFLICT=${conflicts}</strong>`;
+
+      const p2Badge = ikClamped
+        ? `<strong style="color:#c93226">${ikRawPSq.toFixed(2)} (${ja ? "クランプ" : "clamped"})</strong>`
+        : `<strong style="color:#0f6e5e">+${Math.max(0, ikRawPSq).toFixed(2)}</strong>`;
+
+      const sumOk = (sumLoads === pairsP)
+        ? `<strong style="color:#0f6e5e">Σk=${sumLoads}</strong>`
+        : `<strong style="color:#c93226">Σk=${sumLoads}≠${pairsP}</strong>`;
+
+      const html =
+        `<span class="demo-telemetry-item"><strong>${lastFrameMs.toFixed(1)} ms</strong> (${fpsEst.toFixed(0)} fps) · t = <strong>${simTime.toFixed(2)}s</strong> · ${solverBadge}</span> ` +
+        `<span class="demo-telemetry-item">M = <strong>${numMf}</strong> · ${ja ? "色数" : "Colors"} <strong style="color:#0f6e5e">${numCols}</strong> vs pt <strong>${ptCols}</strong> (Δ=${maxDeg}) · ${confBadge}</span> ` +
+        `<span class="demo-telemetry-item">top y = <strong>${isFinite(topY) ? topY.toFixed(3) : "NaN"}</strong> · max(−g) = <strong>${maxPen.toFixed(4)}</strong> · |M M̃−1| = <strong>${fmtExp(unitErr)}</strong> · KE = <strong>${totalKE.toFixed(2)}</strong> · min j<sub>n</sub> = <strong>${minJR.toFixed(2)}</strong></span> ` +
+        `<span class="demo-telemetry-item">CGA 𝒫² = ${p2Badge} · P = <strong>${pairsP.toLocaleString()}</strong> (${sumOk}, k<sub>max</sub>=${maxLoad}, ${nonEmpty}/${totTiles} tiles)</span> ` +
+        `<span class="demo-telemetry-item" style="color:#0f6e5e"><strong>14 stages · host: 352 B/f · atomic: 0 · mat4x4: 0 · ShMem: 4 B / 3,720 B</strong></span>`;
+
+      if (html !== lastTelemetryHtml) {
+        lastTelemetryHtml = html;
+        telemetryEl.innerHTML = html;
+      }
+    }
+
+    function currentAutoSweepXY() {
+      const ph = state.ikSweepPhase;
+      return {
+        x: Math.max(-2.20, Math.min(1.40, -0.34 + 0.78 * Math.sin(ph - 1.15))),
+        y: Math.max( 0.40, Math.min(4.80,  2.45 + 0.58 * Math.sin(2.0 * ph)))
+      };
+    }
+
+    function disengageAutoSweep(keepX, keepY) {
+      if (!state.ikAutoSweep) return;
+      const cur = currentAutoSweepXY();
+      if (!keepX) state.ikTargX = cur.x;
+      if (!keepY) state.ikTargY = cur.y;
+      state.ikAutoSweep = false;
+    }
+
+    function commitCurrentCamBlend() {
+      if (!state.camSwitchActive) return;
+      const u = Math.max(0.0, Math.min(1.0, state.camBlendU));
+      const s = u * u * (3.0 - 2.0 * u);
+      let dYaw = state.camTo.yaw - state.camFrom.yaw;
+      if (dYaw > YAW_WRAP) dYaw -= 2 * YAW_WRAP;
+      if (dYaw < -YAW_WRAP) dYaw += 2 * YAW_WRAP;
+      state.camYaw   = state.camFrom.yaw   + s * dYaw;
+      state.camPitch = state.camFrom.pitch + s * (state.camTo.pitch - state.camFrom.pitch);
+      state.camDist  = state.camFrom.dist  + s * (state.camTo.dist  - state.camFrom.dist);
+      state.camLookX = state.camFrom.lookX + s * (state.camTo.lookX - state.camFrom.lookX);
+      state.camLookY = state.camFrom.lookY + s * (state.camTo.lookY - state.camFrom.lookY);
+      state.camSwitchActive = false;
+      state.camBlendU = 0.0;
+    }
+
+    function startCameraPreset(presetIdx) {
+      commitCurrentCamBlend();
+      state.camPreset = presetIdx;
+      state.camFrom = {
+        yaw: state.camYaw,
+        pitch: state.camPitch,
+        dist: state.camDist,
+        lookX: state.camLookX,
+        lookY: state.camLookY
+      };
+      state.camTo = getCamPreset(presetIdx, state.towerTiers);
+      state.camSwitchActive = true;
+      state.camBlendU = 0.0;
+      syncControls();
+      if (!state.running) {
+        // Immediate switch when paused so user can inspect presets cleanly
+        state.camYaw   = state.camTo.yaw;
+        state.camPitch = state.camTo.pitch;
+        state.camDist  = state.camTo.dist;
+        state.camLookX = state.camTo.lookX;
+        state.camLookY = state.camTo.lookY;
+        state.camSwitchActive = false;
+        renderFrame(0, false);
+      }
+    }
+
+    function renderFrame(dtReal, doStep) {
+      if (destroyed) return;
+      const nowMs = (typeof performance !== "undefined" ? performance.now() : Date.now());
+      if (lastTickStamp > 0 && doStep) {
+        const delta = nowMs - lastTickStamp;
+        if (delta > 0.2 && delta < 250) {
+          lastFrameMs = 0.85 * lastFrameMs + 0.15 * delta;
+        }
+      }
+      lastTickStamp = nowMs;
+
+      const { width, height } = capSize(canvas);
+      const tilesX   = Math.ceil(width / 16);
+      const tilesY   = Math.ceil(height / 16);
+      const numTiles = tilesX * tilesY;
+      ensureOutPixels(width, height);
+
+      // Advance switchM + ScLERP camera blend
+      if (state.camSwitchActive && dtReal > 0) {
+        state.camBlendU += dtReal / 0.85;
+        if (state.camBlendU >= 1.0) {
+          state.camSwitchActive = false;
+          state.camBlendU = 0.0;
+          state.camYaw   = state.camTo.yaw;
+          state.camPitch = state.camTo.pitch;
+          state.camDist  = state.camTo.dist;
+          state.camLookX = state.camTo.lookX;
+          state.camLookY = state.camTo.lookY;
+        }
+      }
+      if (dtReal > 0 && state.running) {
+        state.hostTime += dtReal;
+      }
+
+      const nTiers      = state.towerTiers;
+      const numVis      = nTiers + 3; // nTiers tower + 1 IK tip + 2 visual arm links
+      const numTris     = 128 + 12 * numVis;
+      const numTriSlots = 2 * numTris;
+      const numSpheres  = 4;
+      const totalSlots  = numTriSlots + numSpheres;
+      const slotBlocks  = Math.ceil(totalSlots / 512);
+
+      const resetReq = pendingReset;
+      const stepFlag = doStep && state.running && !resetReq;
+      if (resetReq) {
+        state.ikSweepPhase = 0.0;
+        lastJacDiv = false;
+      } else if (stepFlag && state.ikAutoSweep && !lastJacDiv) {
+        state.ikSweepPhase += (1.0 / 60.0) * Math.max(0.1, Math.min(3.0, state.ikSweepSpeed));
+      }
+      const flags =
+        (state.showTileGrid ? 1 : 0) |
+        (state.showShadows  ? 2 : 0) |
+        ((state.displayMode === 2) ? 4 : 0) |
+        (resetReq ? 8 : 0) |
+        (state.running ? 0 : 16) |
+        (stepFlag ? 32 : 0) |
+        (state.ikAutoSweep ? 64 : 0) |
+        (state.camSwitchActive ? 128 : 0);
+
+      paramsU32[0]  = width;
+      paramsU32[1]  = height;
+      paramsU32[2]  = tilesX;
+      paramsU32[3]  = tilesY;
+      paramsU32[4]  = state.displayMode;
+      paramsU32[5]  = state.aaMode;
+      paramsU32[6]  = state.solverMode;
+      paramsU32[7]  = flags;
+      paramsU32[8]  = nTiers;
+      paramsU32[9]  = state.nSub;
+      paramsU32[10] = MAX_PAIRS;
+      paramsU32[11] = numTriSlots;
+      paramsU32[12] = numTris;
+      paramsU32[13] = numSpheres;
+      paramsU32[14] = totalSlots;
+      paramsU32[15] = state.ikBranch;
+
+      paramsF32[16] = 1.0 / 60.0;
+      paramsF32[17] = state.hostTime;
+      paramsF32[18] = state.zNear;
+      paramsF32[19] = state.focal;
+      paramsF32[20] = state.compliance;
+      paramsF32[21] = state.muS;
+      paramsF32[22] = state.muK;
+      paramsF32[23] = state.restE;
+      paramsF32[24] = state.gravG;
+      paramsF32[25] = state.solverMode === 1 ? 1.0 : 0.25;
+      paramsF32[26] = state.lightYaw;
+      paramsF32[27] = 0.008;
+      paramsF32[28] = state.ikTargX;
+      paramsF32[29] = state.ikTargY;
+      paramsF32[30] = 0.0;
+      paramsF32[31] = state.ikSweepSpeed;
+      paramsF32[32] = state.camYaw;
+      paramsF32[33] = state.camPitch;
+      paramsF32[34] = state.camDist;
+      paramsF32[35] = state.camBlendU;
+      paramsF32[36] = state.camFrom.yaw;
+      paramsF32[37] = state.camFrom.pitch;
+      paramsF32[38] = state.camFrom.dist;
+      paramsF32[39] = state.camFrom.lookY;
+      paramsF32[40] = state.camTo.yaw;
+      paramsF32[41] = state.camTo.pitch;
+      paramsF32[42] = state.camTo.dist;
+      paramsF32[43] = state.camTo.lookY;
+      paramsF32[44] = -2.35; // ikShoulderX
+      paramsF32[45] =  2.20; // ikShoulderY
+      paramsF32[46] =  0.0;  // ikShoulderZ
+      paramsF32[47] =  1.55; // ikL1
+      paramsF32[48] =  1.50; // ikL2
+      paramsF32[49] =  0.22; // ikTipHalf
+      paramsF32[50] = state.camLookX;
+      paramsF32[51] = state.camLookY;
+      paramsF32[52] = 0.0;
+      paramsF32[53] = state.camFrom.lookX;
+      paramsF32[54] = state.camTo.lookX;
+
+      pendingReset = false;
+      // Exact 256 B O(1) upload (@ENG.CoarseFineSplit(2))
+      device.queue.writeBuffer(paramsBuf, 0, paramsRaw);
+
+      // Single GPUCommandEncoder recording ALL 14 Frame DAG stages + blit (@ENG.DAGHazardFree(2))
+      const encoder = device.createCommandEncoder();
+      const cpass = encoder.beginComputePass();
+
+      // Stage A (1): Closed-Form 32-Basis CGA-IK + ScLERP Camera + Kinematic Twist
+      cpass.setPipeline(pipeA1);
+      cpass.setBindGroup(0, bgA1);
+      cpass.dispatchWorkgroups(1);
+
+      // Stage B (6): Zero-Atomic Parallel Physics Runtime (BodySoA_B -> BodySoA_A)
+      cpass.setPipeline(pipeB1);
+      cpass.setBindGroup(0, bgB1);
+      cpass.dispatchWorkgroups(1);
+
+      cpass.setPipeline(pipeB2a);
+      cpass.setBindGroup(0, bgB2a);
+      cpass.dispatchWorkgroups(1);
+
+      cpass.setPipeline(pipeB2b);
+      cpass.setBindGroup(0, bgB2b);
+      cpass.dispatchWorkgroups(1);
+
+      cpass.setPipeline(pipeB3);
+      cpass.setBindGroup(0, bgB3);
+      cpass.dispatchWorkgroups(1);
+
+      cpass.setPipeline(pipeB4);
+      cpass.setBindGroup(0, bgB4);
+      cpass.dispatchWorkgroups(1);
+
+      cpass.setPipeline(pipeB5);
+      cpass.setBindGroup(0, bgB5);
+      cpass.dispatchWorkgroups(1);
+
+      if (state.solverMode === 0) {
+        cpass.setPipeline(pipeB6Pgs);
+        cpass.setBindGroup(0, bgB6Pgs);
+        cpass.dispatchWorkgroups(1);
+      } else {
+        cpass.setPipeline(pipeB6Jac);
+        cpass.setBindGroup(0, bgB6Jac);
+        cpass.dispatchWorkgroups(1);
+      }
+
+      // Stage C (6): Zero-Copy Flat TLAS + Zero-Atomic Tiled Compute-Shader Rasterizer
+      cpass.setPipeline(pipeC1a);
+      cpass.setBindGroup(0, bgC1a);
+      cpass.dispatchWorkgroups(1);
+
+      cpass.setPipeline(pipeC1b);
+      cpass.setBindGroup(0, bgC1b);
+      cpass.dispatchWorkgroups(Math.ceil((numTris + numSpheres) / 64));
+
+      cpass.setPipeline(pipeC2a);
+      cpass.setBindGroup(0, bgC2a);
+      cpass.dispatchWorkgroups(slotBlocks);
+
+      cpass.setPipeline(pipeC2b);
+      cpass.setBindGroup(0, bgC2b);
+      cpass.dispatchWorkgroups(1);
+
+      cpass.setPipeline(pipeC2c);
+      cpass.setBindGroup(0, bgC2c);
+      cpass.dispatchWorkgroups(slotBlocks);
+
+      cpass.setPipeline(pipeC3);
+      cpass.setBindGroup(0, bgC3);
+      cpass.dispatchWorkgroupsIndirect(indirectBuf, 0);
+
+      // Even 4-pass radix sort: Pairs_A -> Pairs_B -> Pairs_A -> Pairs_B -> Pairs_A
+      for (let passIdx = 0; passIdx < 4; passIdx++) {
+        cpass.setPipeline(pipeC4a);
+        cpass.setBindGroup(0, bgC4Passes[passIdx].bg4a);
+        cpass.dispatchWorkgroupsIndirect(indirectBuf, 16);
+
+        cpass.setPipeline(pipeC4b);
+        cpass.setBindGroup(0, bgC4b);
+        cpass.dispatchWorkgroupsIndirect(indirectBuf, 32);
+
+        cpass.setPipeline(pipeC4c);
+        cpass.setBindGroup(0, bgC4c);
+        cpass.dispatchWorkgroups(1);
+
+        cpass.setPipeline(pipeC4d);
+        cpass.setBindGroup(0, bgC4d);
+        cpass.dispatchWorkgroupsIndirect(indirectBuf, 32);
+
+        cpass.setPipeline(pipeC4e);
+        cpass.setBindGroup(0, bgC4Passes[passIdx].bg4e);
+        cpass.dispatchWorkgroupsIndirect(indirectBuf, 16);
+      }
+
+      cpass.setPipeline(pipeC5a);
+      cpass.setBindGroup(0, bgC5a);
+      cpass.dispatchWorkgroups(Math.ceil(numTiles / 256));
+
+      cpass.setPipeline(pipeC5b);
+      cpass.setBindGroup(0, bgC5b);
+      cpass.dispatchWorkgroupsIndirect(indirectBuf, 48);
+
+      cpass.setPipeline(pipeC6);
+      cpass.setBindGroup(0, bgC6);
+      cpass.dispatchWorkgroups(tilesX, tilesY, 1);
+
+      // Stage D (1): 96 B Zero-Atomic Telemetry Aggregation
+      cpass.setPipeline(pipeD1);
+      cpass.setBindGroup(0, bgD1);
+      cpass.dispatchWorkgroups(1);
+
+      cpass.end();
+
+      // Double-Buffered Asynchronous Readback (96 B, 0 stalls, @ENG.AsyncTelemetry)
+      const wSlot = rbWriteParity;
+      const wantReadback = !readbackBusy[wSlot] && (readbackDirty || (nowMs - lastReadbackMs >= 120));
+      if (wantReadback) {
+        readbackBusy[wSlot] = true;
+        readbackDirty = false;
+        lastReadbackMs = nowMs;
+        rbWriteParity = 1 - wSlot;
+        encoder.copyBufferToBuffer(telemetryBuf, 0, readbackBufs[wSlot], 0, 96);
+      }
+
+      // Present compute-rasterized framebuffer to swapchain
+      const view = context.getCurrentTexture().createView();
+      const rpass = encoder.beginRenderPass({
+        colorAttachments: [{
+          view,
+          loadOp: "clear",
+          storeOp: "store",
+          clearValue: { r: 0.94, g: 0.93, b: 0.89, a: 1.0 }
+        }]
+      });
+      rpass.setPipeline(blitPipeline);
+      rpass.setBindGroup(0, bgBlit);
+      rpass.draw(3);
+      rpass.end();
+
+      // Strictly 1 queue.submit per frame!
+      device.queue.submit([encoder.finish()]);
+
+      if (wantReadback) {
+        const buf = readbackBufs[wSlot];
+        buf.mapAsync(GPUMapMode.READ).then(() => {
+          if (destroyed) {
+            try { buf.unmap(); } catch (_) {}
+            readbackBusy[wSlot] = false;
+            return;
+          }
+          const copy = new Float32Array(buf.getMappedRange().slice(0));
+          buf.unmap();
+          readbackBusy[wSlot] = false;
+          updateTelemetry(copy);
+          if (readbackDirty && !state.running && !destroyed) {
+            renderFrame(0, false);
+          }
+        }).catch(() => {
+          readbackBusy[wSlot] = false;
+        });
+      }
+    }
+
+    // Header actions
+    actions.innerHTML = "";
+    const pauseBtn = document.createElement("button");
+    pauseBtn.type = "button";
+    pauseBtn.className = "pbtn";
+    pauseBtn.textContent = langPack.demoPause;
+
+    const resetBtn = document.createElement("button");
+    resetBtn.type = "button";
+    resetBtn.className = "pbtn";
+    resetBtn.textContent = langPack.demoReset;
+
+    const stopBtn = document.createElement("button");
+    stopBtn.type = "button";
+    stopBtn.className = "pbtn";
+    stopBtn.textContent = langPack.demoStop;
+
+    actions.appendChild(pauseBtn);
+    actions.appendChild(resetBtn);
+    actions.appendChild(stopBtn);
+
+    // Interactive HUD
+    hud.innerHTML = "";
+    hud.classList.remove("step-hidden");
+    canvas.style.cursor = "grab";
+
+    function triggerReset() {
+      pendingReset = true;
+      readbackDirty = true;
+      renderFrame(0, false);
+    }
+
+    function addSlider(labelText, min, max, step, initVal, fmtFn, onChange) {
+      const wrap = document.createElement("label");
+      wrap.className = "demo-ctrl";
+      const lbl = document.createElement("span");
+      lbl.className = "demo-ctrl-label";
+      lbl.textContent = labelText;
+      const input = document.createElement("input");
+      input.type = "range";
+      input.className = "demo-range";
+      input.min = String(min);
+      input.max = String(max);
+      input.step = String(step);
+      input.value = String(initVal);
+      const val = document.createElement("span");
+      val.className = "demo-ctrl-val";
+      val.textContent = fmtFn(initVal);
+      input.addEventListener("input", () => {
+        const v = parseFloat(input.value);
+        val.textContent = fmtFn(v);
+        onChange(v);
+      });
+      wrap.appendChild(lbl);
+      wrap.appendChild(input);
+      wrap.appendChild(val);
+      hud.appendChild(wrap);
+      return {
+        wrap,
+        input,
+        set(v) {
+          input.value = String(v);
+          val.textContent = fmtFn(v);
+        }
+      };
+    }
+
+    function addCheck(labelText, initChecked, onChange) {
+      const wrap = document.createElement("label");
+      wrap.className = "demo-ctrl demo-ctrl-check";
+      const chk = document.createElement("input");
+      chk.type = "checkbox";
+      chk.checked = initChecked;
+      chk.addEventListener("change", () => onChange(chk.checked));
+      const lbl = document.createElement("span");
+      lbl.textContent = labelText;
+      wrap.appendChild(chk);
+      wrap.appendChild(lbl);
+      hud.appendChild(wrap);
+      return { input: chk, wrap };
+    }
+
+    // 1. Display Mode Switcher (4 modes)
+    const dispGroup = document.createElement("div");
+    dispGroup.className = "demo-mode-group";
+    const dispLabels = ja
+      ? ["① GGX＋BVH相互影", "② タイル負荷ヒートマップ", "③ 多様体色クラス表示", "④ リバースZ＆OBB×CGA"]
+      : ["1. GGX + BVH Shadows", "2. Tile Load Heatmap", "3. Manifold Color Overlay", "4. Reverse-Z & OBB×CGA"];
+    const dispBtns = dispLabels.map((txt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (idx === state.displayMode ? " active" : "");
+      btn.textContent = txt;
+      btn.addEventListener("click", () => {
+        state.displayMode = idx;
+        readbackDirty = true;
+        syncControls();
+        if (!state.running) renderFrame(0, false);
+      });
+      dispGroup.appendChild(btn);
+      return btn;
+    });
+    hud.appendChild(dispGroup);
+
+    // 2. AA Mode & Physics Solver Switchers
+    const aaGroup = document.createElement("div");
+    aaGroup.className = "demo-mode-group";
+    const aaLabels = ja
+      ? ["2×2 MSAA (1/4影レイ)", "2×2 純粋 SSAA", "1×1"]
+      : ["2×2 MSAA (1/4 rays)", "2×2 Pure SSAA", "1×1"];
+    const aaBtns = aaLabels.map((txt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (idx === state.aaMode ? " active" : "");
+      btn.textContent = txt;
+      btn.addEventListener("click", () => {
+        state.aaMode = idx;
+        readbackDirty = true;
+        syncControls();
+        if (!state.running) renderFrame(0, false);
+      });
+      aaGroup.appendChild(btn);
+      return btn;
+    });
+    hud.appendChild(aaGroup);
+
+    const solverGroup = document.createElement("div");
+    solverGroup.className = "demo-mode-group";
+    const solverLabels = ja
+      ? ["多様体彩色 4フェーズ PGS", "CSR-Jacobi (ω=1.0・発散)", "CSR-Jacobi (ω=0.25)"]
+      : ["Colored 4-Phase PGS", "CSR-Jacobi (ω=1.0)", "CSR-Jacobi (ω=0.25)"];
+    const solverBtns = solverLabels.map((txt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (idx === state.solverMode ? " active" : "");
+      btn.textContent = txt;
+      btn.addEventListener("click", () => {
+        state.solverMode = idx;
+        syncControls();
+        triggerReset();
+      });
+      solverGroup.appendChild(btn);
+      return btn;
+    });
+    hud.appendChild(solverGroup);
+
+    // 3. switchM + ScLERP Camera Presets & Tower Tiers (5..8)
+    const camGroup = document.createElement("div");
+    camGroup.className = "demo-mode-group";
+    const camLabels = ja
+      ? ["📷 俯瞰 (ScLERP)", "📷 タワー接写", "📷 IK 側面"]
+      : ["📷 Overview (ScLERP)", "📷 Tower Close-up", "📷 IK Side View"];
+    const camBtns = camLabels.map((txt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (idx === state.camPreset ? " active" : "");
+      btn.textContent = txt;
+      btn.addEventListener("click", () => startCameraPreset(idx));
+      camGroup.appendChild(btn);
+      return btn;
+    });
+    hud.appendChild(camGroup);
+
+    // 4. CGA-IK Control & Pointer Mode (Orbit vs Drag IK Target) & Tower Tiers
+    const ikGroup = document.createElement("div");
+    ikGroup.className = "demo-mode-group";
+    const btnIkAuto = document.createElement("button");
+    btnIkAuto.type = "button";
+    btnIkAuto.className = "pbtn";
+    btnIkAuto.textContent = ja ? "IK 自動スイープ" : "IK Auto-Sweep";
+    btnIkAuto.addEventListener("click", () => {
+      if (state.ikAutoSweep) {
+        disengageAutoSweep(false, false);
+      } else {
+        state.ikAutoSweep = true;
+      }
+      syncControls();
+    });
+    ikGroup.appendChild(btnIkAuto);
+
+    const btnPtrMode = document.createElement("button");
+    btnPtrMode.type = "button";
+    btnPtrMode.className = "pbtn";
+    btnPtrMode.addEventListener("click", () => {
+      state.pointerMode = 1 - state.pointerMode;
+      if (state.pointerMode === 1) disengageAutoSweep(false, false);
+      syncControls();
+    });
+    ikGroup.appendChild(btnPtrMode);
+
+    const btnBranch = document.createElement("button");
+    btnBranch.type = "button";
+    btnBranch.className = "pbtn";
+    btnBranch.addEventListener("click", () => {
+      state.ikBranch = 1 - state.ikBranch;
+      syncControls();
+      if (!state.running) renderFrame(0, false);
+    });
+    ikGroup.appendChild(btnBranch);
+
+    const tierBtns = [5, 6, 7, 8].map((n) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pbtn" + (n === state.towerTiers ? " active" : "");
+      btn.textContent = ja ? `${n}段` : `${n}-Tier`;
+      btn.addEventListener("click", () => {
+        state.towerTiers = n;
+        const p = getCamPreset(state.camPreset, n);
+        state.camSwitchActive = false;
+        state.camBlendU = 0.0;
+        state.camYaw   = p.yaw;
+        state.camPitch = p.pitch;
+        state.camDist  = p.dist;
+        state.camLookX = p.lookX;
+        state.camLookY = p.lookY;
+        state.camFrom  = Object.assign({}, p);
+        state.camTo    = Object.assign({}, p);
+        syncControls();
+        triggerReset();
+      });
+      ikGroup.appendChild(btn);
+      return { n, btn };
+    });
+    hud.appendChild(ikGroup);
+
+    // 5. Sliders (IK Target X/Y, N_sub, compliance, muS, muK)
+    const ikXSlider = addSlider(
+      ja ? "IK 目標 X" : "IK Target X",
+      -2.20, 1.40, 0.02, state.ikTargX,
+      (v) => Number(v).toFixed(2),
+      (v) => {
+        disengageAutoSweep(true, false);
+        state.ikTargX = v;
+        syncControls();
+        if (!state.running) renderFrame(0, false);
+      }
+    );
+    const ikYSlider = addSlider(
+      ja ? "IK 目標 Y" : "IK Target Y",
+      0.40, 4.80, 0.02, state.ikTargY,
+      (v) => Number(v).toFixed(2),
+      (v) => {
+        disengageAutoSweep(false, true);
+        state.ikTargY = v;
+        syncControls();
+        if (!state.running) renderFrame(0, false);
+      }
+    );
+    const subSlider = addSlider(
+      ja ? "サブステップ N_sub" : "Substeps N_sub",
+      1, 16, 1, state.nSub,
+      (v) => String(Math.round(v)),
+      (v) => { state.nSub = Math.round(v); readbackDirty = true; }
+    );
+    const alphaSlider = addSlider(
+      ja ? "コンプライアンス α" : "Compliance α",
+      0.000, 0.020, 0.001, state.compliance,
+      (v) => Number(v).toFixed(3),
+      (v) => { state.compliance = v; readbackDirty = true; }
+    );
+    const muSSlider = addSlider(
+      ja ? "静摩擦 μ_s" : "Static μ_s",
+      0.00, 1.20, 0.05, state.muS,
+      (v) => Number(v).toFixed(2),
+      (v) => { state.muS = v; readbackDirty = true; }
+    );
+    const muKSlider = addSlider(
+      ja ? "動摩擦 μ_k" : "Kinetic μ_k",
+      0.00, 1.20, 0.05, state.muK,
+      (v) => Number(v).toFixed(2),
+      (v) => { state.muK = v; readbackDirty = true; }
+    );
+
+    // 6. Checkboxes
+    const gridCtrl = addCheck(ja ? "16×16 タイル格子" : "16×16 Tile Grid", state.showTileGrid, (v) => {
+      state.showTileGrid = v;
+      if (!state.running) renderFrame(0, false);
+    });
+    const shadCtrl = addCheck(ja ? "2階層 TLAS/BLAS 影" : "2-Level BVH Shadows", state.showShadows, (v) => {
+      state.showShadows = v;
+      if (!state.running) renderFrame(0, false);
+    });
+
+    // 7. Legend & Live Async Readback Telemetry HUD
+    const legendBar = document.createElement("div");
+    legendBar.className = "demo-legend";
+    legendBar.innerHTML =
+      `<span class="demo-legend-item">${ja
+        ? "ドラッグ: カメラ回転 / Shift+ドラッグ(またはIKドラッグ切替): CGA-IK先端を直接操作 / ホイール: ズーム"
+        : "Drag: PGA Camera Orbit / Shift+Drag (or IK Drag mode): Direct CGA-IK Manipulation / Wheel: Zoom"}</span>`;
+    hud.appendChild(legendBar);
+
+    telemetryEl = document.createElement("div");
+    telemetryEl.className = "demo-telemetry";
+    telemetryEl.textContent = ja
+      ? "14ステージ単一CommandEncoder・非同期Readback計測読込中…"
+      : "Reading 14-stage single-CommandEncoder async Readback telemetry…";
+    hud.appendChild(telemetryEl);
+
+    function syncControls() {
+      dispBtns.forEach((b, i) => b.classList.toggle("active", i === state.displayMode));
+      aaBtns.forEach((b, i) => b.classList.toggle("active", i === state.aaMode));
+      solverBtns.forEach((b, i) => b.classList.toggle("active", i === state.solverMode));
+      camBtns.forEach((b, i) => b.classList.toggle("active", i === state.camPreset));
+      tierBtns.forEach(({ n, btn }) => btn.classList.toggle("active", n === state.towerTiers));
+      btnIkAuto.classList.toggle("active", state.ikAutoSweep);
+      btnPtrMode.classList.toggle("active", state.pointerMode === 1);
+      btnPtrMode.textContent = state.pointerMode === 1
+        ? (ja ? "操作: IK ドラッグ中" : "Pointer: Drag IK")
+        : (ja ? "操作: カメラ回転" : "Pointer: Orbit Cam");
+      btnBranch.textContent = state.ikBranch === 0
+        ? (ja ? "肘ブランチ: p+" : "Elbow: p+")
+        : (ja ? "肘ブランチ: p−" : "Elbow: p−");
+      canvas.style.cursor = state.pointerMode === 1 ? "crosshair" : "grab";
+      ikXSlider.set(state.ikTargX);
+      ikYSlider.set(state.ikTargY);
+      subSlider.set(state.nSub);
+      alphaSlider.set(state.compliance);
+      muSSlider.set(state.muS);
+      muKSlider.set(state.muK);
+      gridCtrl.input.checked = state.showTileGrid;
+      shadCtrl.input.checked = state.showShadows;
+    }
+    syncControls();
+
+    // Pointer interaction: PGA Camera Orbit OR Direct CGA-IK Target Manipulation
+    let dragging = false;
+    let dragIK = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    function onPointerDown(ev) {
+      ev.preventDefault();
+      dragging = true;
+      dragIK = (state.pointerMode === 1) || ev.shiftKey;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      if (dragIK) {
+        disengageAutoSweep(false, false);
+        syncControls();
+      } else {
+        commitCurrentCamBlend();
+        canvas.style.cursor = "grabbing";
+      }
+      if (canvas.setPointerCapture) {
+        try { canvas.setPointerCapture(ev.pointerId); } catch (_) {}
+      }
+    }
+    function onPointerMove(ev) {
+      if (!dragging) return;
+      const dx = ev.clientX - lastX;
+      const dy = ev.clientY - lastY;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      if (dragIK) {
+        const rect = canvas.getBoundingClientRect();
+        const scale = (2.0 * state.camDist) / (state.focal * Math.max(120, rect.height));
+        const xSign = Math.cos(state.camYaw) >= 0 ? 1.0 : -1.0;
+        state.ikTargX = Math.max(-2.20, Math.min(1.40, state.ikTargX + dx * scale * xSign));
+        state.ikTargY = Math.max( 0.40, Math.min(4.80, state.ikTargY - dy * scale));
+        ikXSlider.set(state.ikTargX);
+        ikYSlider.set(state.ikTargY);
+      } else {
+        state.camYaw -= dx * 0.008;
+        if (state.camYaw > YAW_WRAP) state.camYaw -= 2 * YAW_WRAP;
+        if (state.camYaw < -YAW_WRAP) state.camYaw += 2 * YAW_WRAP;
+        state.camPitch = Math.max(-1.15, Math.min(-0.03, state.camPitch - dy * 0.007));
+      }
+      if (!state.running) renderFrame(0, false);
+    }
+    function onPointerUp(ev) {
+      if (!dragging) return;
+      dragging = false;
+      dragIK = false;
+      canvas.style.cursor = state.pointerMode === 1 ? "crosshair" : "grab";
+      if (canvas.releasePointerCapture) {
+        try { canvas.releasePointerCapture(ev.pointerId); } catch (_) {}
+      }
+    }
+    function onWheel(ev) {
+      ev.preventDefault();
+      commitCurrentCamBlend();
+      state.camDist = Math.max(3.6, Math.min(18.0, state.camDist + ev.deltaY * 0.005));
+      if (!state.running) renderFrame(0, false);
+    }
+    canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("pointermove", onPointerMove);
+    canvas.addEventListener("pointerup", onPointerUp);
+    canvas.addEventListener("pointercancel", onPointerUp);
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+
+    loop = makeLoop((dt) => {
+      renderFrame(dt, true);
+    });
+
+    pauseBtn.addEventListener("click", () => {
+      state.running = !state.running;
+      if (state.running) {
+        pauseBtn.textContent = langPack.demoPause;
+        loop.start();
+      } else {
+        pauseBtn.textContent = langPack.demoResume;
+        loop.pause();
+        renderFrame(0, false);
+      }
+    });
+
+    resetBtn.addEventListener("click", () => {
+      const keepTiers = state.towerTiers;
+      const keepSolv  = state.solverMode;
+      const keepDisp  = state.displayMode;
+      const keepAA    = state.aaMode;
+      const p0        = getCamPreset(0, keepTiers);
+      Object.assign(state, DEFAULT_STATE);
+      state.towerTiers  = keepTiers;
+      state.solverMode  = keepSolv;
+      state.displayMode = keepDisp;
+      state.aaMode      = keepAA;
+      state.camYaw      = p0.yaw;
+      state.camPitch    = p0.pitch;
+      state.camDist     = p0.dist;
+      state.camLookX    = p0.lookX;
+      state.camLookY    = p0.lookY;
+      state.camFrom     = Object.assign({}, p0);
+      state.camTo       = Object.assign({}, p0);
+      pauseBtn.textContent = langPack.demoPause;
+      syncControls();
+      triggerReset();
+      loop.start();
+    });
+
+    stopBtn.addEventListener("click", () => {
+      stopToPreview();
+    });
+
+    let ro = null;
+    if (typeof global.ResizeObserver === "function") {
+      ro = new global.ResizeObserver(() => {
+        if (!destroyed) renderFrame(0, false);
+      });
+      ro.observe(canvas);
+    }
+
+    renderFrame(0, false);
+    loop.start();
+
+    return {
+      destroy() {
+        destroyed = true;
+        loop.destroy();
+        canvas.removeEventListener("pointerdown", onPointerDown);
+        canvas.removeEventListener("pointermove", onPointerMove);
+        canvas.removeEventListener("pointerup", onPointerUp);
+        canvas.removeEventListener("pointercancel", onPointerUp);
+        canvas.removeEventListener("wheel", onWheel);
+        if (ro) {
+          ro.disconnect();
+          ro = null;
+        }
+        [ paramsBuf, bodySoAA, bodySoAB, sphSlotsBuf, broadBuf, candMfBuf
+        , mfBufIn, mfBufOut, csrBuf, colorStateBuf, colorBucketsBuf
+        , sceneTlasBuf, triSlotsBuf, slotCountsBuf, slotLocScanBuf
+        , slotBlkSumsBuf, slotBlkOffsBuf, slotOffsetsBuf, pipeMetaBuf
+        , indirectBuf, pairsA, pairsB, localRanksBuf, blockCountsBuf
+        , blockLocScanBuf, blockOffsetsBuf, histSumsBuf, histOffsBuf
+        , tileRangesBuf, telemetryBuf, outPixelsBuf
+        ].concat(passUniformBufs, readbackBufs).forEach((b) => {
           if (b) {
             try { b.destroy(); } catch (_) {}
           }

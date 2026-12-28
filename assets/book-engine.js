@@ -48,7 +48,8 @@
       demoStop: "終了",
       demoLoading: "シェーダ読み込み中…",
       demoPlaceholderNote: "（対応するシェーダ実装は該当章で組み込まれます）",
-      demoFallbackGuide: "WebGPU ライブデモは HTTPS またはローカルサーバ（例：python3 -m http.server）経由の対応ブラウザで動作します。",
+      demoFallbackGuide: "WebGPU ライブデモは HTTPS またはローカルサーバ（例：python3 -m http.server 経由の http://localhost:...）で開いた対応ブラウザで動作します。",
+      demoFallbackGuideNoGpu: "このブラウザ／OS 環境では WebGPU（navigator.gpu）が利用できません。Google Chrome / Microsoft Edge、または macOS 26 以降の Safari でお試しください。",
       kinds: {
         axiom: "公理",
         rule: "原始規則",
@@ -163,7 +164,8 @@
       demoStop: "Stop",
       demoLoading: "Loading shader…",
       demoPlaceholderNote: "(The corresponding WGSL shader will be bundled with this chapter.)",
-      demoFallbackGuide: "Interactive WebGPU demos require HTTPS or a local server (e.g., python3 -m http.server) in a WebGPU-capable browser.",
+      demoFallbackGuide: "Interactive WebGPU demos require HTTPS or a local server (e.g., http://localhost:... via python3 -m http.server) in a WebGPU-capable browser.",
+      demoFallbackGuideNoGpu: "WebGPU (navigator.gpu) is unavailable in this browser/OS environment. Please try Google Chrome, Microsoft Edge, or Safari on macOS 26 or later.",
       kinds: {
         axiom: "Axiom",
         rule: "Primitive Rule",
@@ -1090,6 +1092,12 @@
         i = listRes.nextIndex;
         continue;
       }
+      const imgM = line.match(/^\s*!\[([^\]]*)\]\(([^)\s]+)\)\s*$/);
+      if (imgM) {
+        nodes.push({ type: "figure", alt: imgM[1].trim(), src: imgM[2].trim() });
+        i++;
+        continue;
+      }
       const pLines = [];
       while (i < lines.length) {
         const cur = lines[i];
@@ -1103,6 +1111,7 @@
           /^\s*\$\$/.test(cur) ||
           /^\s*>\s?/.test(cur) ||
           /^(\s*)([-*]|\d+\.)\s+/.test(cur) ||
+          /^\s*!\[([^\]]*)\]\(([^)\s]+)\)\s*$/.test(cur) ||
           (cur.trim().startsWith("|") && i + 1 < lines.length && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1]))
         ) {
           break;
@@ -1422,6 +1431,7 @@
     function walkStrings(nodeList, cb) {
       for (const n of nodeList) {
         if (n.type === "para" || n.type === "heading") cb(n.text);
+        else if (n.type === "figure" && n.alt) cb(n.alt);
         else if (n.type === "blockquote" || n.type === "demo") walkStrings(n.children, cb);
         else if (n.type === "list") {
           const walkItems = (items) => {
@@ -1846,6 +1856,17 @@
           extra = ` data-step="${stepState.count}" data-role="prose"`;
         }
         return `<p${extra}>${renderRich(n.text)}</p>`;
+      }
+      if (n.type === "figure") {
+        let extra = "";
+        if (stepState && stepState.started) {
+          stepState.count++;
+          extra = ` data-step="${stepState.count}" data-role="prose"`;
+        }
+        const capHtml = n.alt
+          ? `<figcaption class="book-figure-caption">${renderRich(n.alt)}</figcaption>`
+          : "";
+        return `<figure class="book-figure"${extra}><img class="book-figure-img" src="${escHtml(n.src)}" alt="${escHtml(n.alt)}" loading="lazy" decoding="async">${capHtml}</figure>`;
       }
       if (n.type === "math") {
         let extra = "";

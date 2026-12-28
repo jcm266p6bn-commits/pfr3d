@@ -618,11 +618,11 @@ fn stage0_scene_tlas() {
     s0Scene.camRev   = camR;
     s0Scene.camPos   = vec4<f32>(camP, 1.0);
 
-    // Point light orbiting cleanly above scene
+    // Point light orbiting cleanly above scene (calibrated for Reinhard + Gamma)
     let lAng = s0Params.lightYaw;
     let lPos = vec3<f32>(4.6 * cos(lAng), 5.8, 4.6 * sin(lAng));
     s0Scene.lightPos = vec4<f32>(lPos, 1.0);
-    s0Scene.lightCol = vec4<f32>(6.4, 6.05, 5.55, 1.0);
+    s0Scene.lightCol = vec4<f32>(22.0, 20.8, 19.0, 1.0);
     s0Scene.numBodies = 11u;
     s0Scene.numNodes  = 21u;
 
@@ -1458,8 +1458,8 @@ fn floor_albedo(pW: vec3<f32>) -> vec3<f32> {
     let fx = abs(fract(pW.x / 0.95 + 4.0) - 0.5);
     let fz = abs(fract(pW.z / 0.95 + 4.0) - 0.5);
     let gridLine = max(fx, fz) > 0.478;
-    let baseC = select(vec3<f32>(0.80, 0.775, 0.72), vec3<f32>(0.72, 0.695, 0.64), chk);
-    return select(baseC, vec3<f32>(0.54, 0.52, 0.48), gridLine);
+    let baseC = select(vec3<f32>(0.88, 0.84, 0.76), vec3<f32>(0.70, 0.66, 0.58), chk);
+    return select(baseC, vec3<f32>(0.42, 0.39, 0.35), gridLine);
 }
 
 fn pastel_hash_color(id: u32) -> vec3<f32> {
@@ -1515,8 +1515,8 @@ fn shade_hit_linear(slotId: u32, pCam: vec3<f32>, nHintW: vec3<f32>, isSph: bool
     let wi = toL / sqrt(dist2);
     let ndl = max(0.0, dot(nW, wi));
     let ndv = max(0.0, dot(nW, wo));
-    // Calm studio hemisphere ambient + 1-bounce GGX-Smith-Schlick direct light
-    let amb = (0.24 + 0.14 * (0.5 + 0.5 * nW.y)) * alb;
+    // Bright studio hemisphere ambient + 1-bounce GGX-Smith-Schlick direct light
+    let amb = (0.40 + 0.28 * (0.5 + 0.5 * nW.y)) * alb;
     let fSpec = select(0.0, brdf_ggx_cook_torrance(rough, f0, nW, wi, wo), ndv > 0.0);
     let fDiff = (1.0 - f0) * (1.0 / 3.14159265);
     let att   = (vis * ndl) / (1.0 + 0.022 * dist2);
@@ -1628,7 +1628,8 @@ fn stage6_tile_raster_shade(
     if (px >= s6Params.width || py >= s6Params.height) { return; }
 
     let gradY = f32(py) / max(1.0, hF);
-    let bgLin = mix(vec3<f32>(0.88, 0.86, 0.81), vec3<f32>(0.68, 0.65, 0.60), gradY);
+    // HDR linear studio backdrop calibrated so Reinhard + Gamma yields warm book-paper #f3f0ea -> #e6e2da
+    let bgLin = mix(vec3<f32>(8.2, 7.1, 5.2), vec3<f32>(3.8, 3.3, 2.5), gradY);
     var finalSrgb = vec3<f32>(0.0);
 
     if (s6Params.displayMode == 0u) {

@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-label="DEMO.Ch17MVP The PFR3D Showcase — Completed Zero-Copy 14-Stage Purely Functional 3D Engine Preview">
+  <defs>
+    <linearGradient id="ch17-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f5f2ea"/>
+      <stop offset="100%" stop-color="#e1dbcd"/>
+    </linearGradient>
+    <radialGradient id="ch17-sph-sh" cx="34%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#8ad4c4"/><stop offset="55%" stop-color="#1a8775"/><stop offset="100%" stop-color="#0d4239"/>
+    </radialGradient>
+    <radialGradient id="ch17-sph-el" cx="34%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#fae19e"/><stop offset="55%" stop-color="#d99326"/><stop offset="100%" stop-color="#6e470c"/>
+    </radialGradient>
+    <radialGradient id="ch17-sph-wr" cx="34%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#f4a292"/><stop offset="55%" stop-color="#d44b3b"/><stop offset="100%" stop-color="#6e1f17"/>
+    </radialGradient>
+    <clipPath id="ch17-stage"><rect x="28" y="76" width="554" height="322" rx="6"/></clipPath>
+  </defs>
+
+  <!-- Background & Header -->
+  <rect width="960" height="540" fill="#f6f4ee"/>
+  <text x="28" y="36" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#176b5e">DEMO.Ch17MVP</text>
+  <text x="148" y="36" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif" font-size="15.5" font-weight="700" fill="#1d2024">The PFR3D Showcase &#x2014; Completed 60fps Zero-Copy 3D Engine</text>
+  <text x="28" y="57" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif" font-size="11.4" fill="#5c626b">15 Axioms &#x2192; 14-Stage Single-CommandEncoder Frame DAG (atomic: 0, mat4x4: 0, CPU copy: 0, ShMem &#x2264; 3,720 B, Host: 352 B/frame)</text>
+
+  <!-- Panel 1 (Main Left): Integrated Showcase Scene (Anisotropic 6-Tier Tower x 2-Link CGA-IK Arm x 2-Level Shadows) -->
+  <rect x="28" y="76" width="554" height="322" rx="6" fill="url(#ch17-bg)" stroke="#cbc5b7" stroke-width="1.2"/>
+  <g clip-path="url(#ch17-stage)">
+    <!-- Studio floor with 2-level TLAS/BLAS cast shadows -->
+    <polygon points="28,318 582,318 582,398 28,398" fill="#ddd6c7"/>
+    <line x1="28" y1="344" x2="582" y2="344" stroke="#c6bfb0" stroke-width="0.9"/>
+    <line x1="28" y1="372" x2="582" y2="372" stroke="#c6bfb0" stroke-width="0.9"/>
+    <!-- Crisp TLAS/BLAS cast shadows of tower + CGA-IK arm -->
+    <polygon points="366,348 498,358 492,374 360,362" fill="#b8b09f" opacity="0.78"/>
+    <polygon points="144,352 296,356 290,368 140,362" fill="#b8b09f" opacity="0.62"/>
+
+    <!-- Subtle 16x16 compute rasterizer tile grid hint on upper-right -->
+    <g stroke="#176b5e" stroke-opacity="0.12" stroke-width="0.7">
+      <line x1="460" y1="76" x2="460" y2="240"/><line x1="492" y1="76" x2="492" y2="240"/><line x1="524" y1="76" x2="524" y2="240"/><line x1="556" y1="76" x2="556" y2="240"/>
+      <line x1="444" y1="108" x2="582" y2="108"/><line x1="444" y1="140" x2="582" y2="140"/><line x1="444" y1="172" x2="582" y2="172"/><line x1="444" y1="204" x2="582" y2="204"/>
+    </g>
+
+    <!-- 2-Link CGA-IK Arm (Closed-Form RealAlg Point-Pair + Kinematic B_stat Tip) -->
+    <!-- Work-plane reachability arc hint -->
+    <circle cx="124" cy="236" r="162" fill="none" stroke="#24629c" stroke-opacity="0.22" stroke-width="1.2" stroke-dasharray="5,4"/>
+    <!-- Link 1 OBB (Shoulder -> Elbow) -->
+    <line x1="124" y1="236" x2="214" y2="156" stroke="#4f5e6e" stroke-width="13" stroke-linecap="round"/>
+    <line x1="124" y1="236" x2="214" y2="156" stroke="#7b8b9c" stroke-width="5" stroke-linecap="round"/>
+    <!-- Link 2 OBB (Elbow -> Wrist/Tip) -->
+    <line x1="214" y1="156" x2="316" y2="204" stroke="#5d6b7a" stroke-width="11" stroke-linecap="round"/>
+    <line x1="214" y1="156" x2="316" y2="204" stroke="#8e9cad" stroke-width="4" stroke-linecap="round"/>
+    <!-- Kinematic End-Effector Box (b_ik in B_stat -> 0 clique edges!) -->
+    <g transform="translate(318,205) rotate(24)">
+      <rect x="-16" y="-16" width="32" height="32" rx="3" fill="#355cc2" stroke="#192d69" stroke-width="1.5"/>
+    </g>
+    <!-- Motion arrow from IK tip toward tower -->
+    <path d="M 336 205 L 358 205" stroke="#355cc2" stroke-width="2.4"/>
+    <polygon points="354,200 364,205 354,210" fill="#355cc2"/>
+    <!-- 3 Physical Local CGA Analytic Joint Spheres (Shared Reverse-Z Scale!) -->
+    <circle cx="124" cy="236" r="15" fill="url(#ch17-sph-sh)" stroke="#0e473e" stroke-width="1.1"/>
+    <circle cx="214" cy="156" r="13" fill="url(#ch17-sph-el)" stroke="#6e470c" stroke-width="1.1"/>
+    <circle cx="316" cy="204" r="11.5" fill="url(#ch17-sph-wr)" stroke="#6e1f17" stroke-width="1.1"/>
+    <text x="124" y="266" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.3" font-weight="700" fill="#176b5e">CGA c1</text>
+    <text x="214" y="136" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.3" font-weight="700" fill="#9e6512">Elbow p+</text>
+    <text x="288" y="236" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#2a4494">b_ik &#x2208; B_stat</text>
+
+    <!-- 6-Tier Anisotropic 1:2.5:1 Rigid-Body Block Tower (Colored 4-Phase PGS) -->
+    <rect x="374" y="114" width="34" height="39" rx="2" fill="#8a5ca8" stroke="#482b5c" stroke-width="1.2"/>
+    <rect x="374" y="153" width="34" height="39" rx="2" fill="#bf5b42" stroke="#63291b" stroke-width="1.2"/>
+    <rect x="374" y="192" width="34" height="39" rx="2" fill="#4270b0" stroke="#1f3a66" stroke-width="1.2"/>
+    <rect x="374" y="231" width="34" height="39" rx="2" fill="#c2873d" stroke="#6b4717" stroke-width="1.2"/>
+    <rect x="374" y="270" width="34" height="39" rx="2" fill="#268a75" stroke="#114d40" stroke-width="1.2"/>
+    <rect x="374" y="309" width="34" height="39" rx="2" fill="#2e758a" stroke="#163d4a" stroke-width="1.2"/>
+    <!-- Alternating contact-manifold graph color seams (0 conflicts, Delta_K' <= Delta_K + 2) -->
+    <line x1="369" y1="348" x2="413" y2="348" stroke="#129480" stroke-width="3.2"/>
+    <line x1="369" y1="309" x2="413" y2="309" stroke="#d64d3d" stroke-width="3.2"/>
+    <line x1="369" y1="270" x2="413" y2="270" stroke="#e09424" stroke-width="3.2"/>
+    <line x1="369" y1="231" x2="413" y2="231" stroke="#129480" stroke-width="3.2"/>
+    <line x1="369" y1="192" x2="413" y2="192" stroke="#d64d3d" stroke-width="3.2"/>
+    <line x1="369" y1="153" x2="413" y2="153" stroke="#e09424" stroke-width="3.2"/>
+    <text x="391" y="103" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.6" font-weight="700" fill="#176b5e">5&#x2013;8 Tier Tower</text>
+    <text x="492" y="132" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.2" fill="#176b5e">16&#x00D7;16 Tiles</text>
+    <text x="492" y="146" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.0" fill="#5c626b">2&#x00D7;2 MSAA/SSAA</text>
+    <text x="492" y="160" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8.0" fill="#5c626b">Reverse-Z OBB&#x00D7;CGA</text>
+
+    <text x="42" y="96" font-family="ui-monospace, Menlo, monospace" font-size="9.8" font-weight="700" fill="#176b5e">Zero-Copy Bridge: Physics BodySoA_A &#x2192; TLAS/BLAS &amp; Tile Rasterizer</text>
+    <text x="42" y="386" font-family="ui-monospace, Menlo, monospace" font-size="8.7" fill="#0f6e5e">Haskell ST s check: top y=4.950 | M=8 | colors=3 | conflicts=0 | 0-ULP Reader==ST</text>
+  </g>
+
+  <!-- Panel 2 (Top-Right): 14-Stage Frame DAG Static Verification -->
+  <rect x="598" y="76" width="334" height="154" rx="6" fill="#faf8f3" stroke="#cbc5b7" stroke-width="1.2"/>
+  <text x="612" y="97" font-family="ui-monospace, Menlo, monospace" font-size="9.7" font-weight="700" fill="#176b5e">14-Stage Single-CommandEncoder Frame DAG</text>
+  <text x="612" y="118" font-family="ui-monospace, Menlo, monospace" font-size="8.8" fill="#1d2024">&#x2022; Stages: 14 (1 queue.submit / frame, all i &lt; j)</text>
+  <text x="612" y="136" font-family="ui-monospace, Menlo, monospace" font-size="8.8" fill="#1d2024">&#x2022; Dependencies: RAW 31 &#x00B7; WAR 1 &#x00B7; WAW 1</text>
+  <text x="612" y="154" font-family="ui-monospace, Menlo, monospace" font-size="8.8" fill="#0f6e5e">&#x2022; Max ShMem: 3720 B / 16,384 B (22.7%)</text>
+  <text x="612" y="172" font-family="ui-monospace, Menlo, monospace" font-size="8.8" fill="#0f6e5e">&#x2022; Stage B6 PGS ShMem: 4 B (workgroupUniformLoad)</text>
+  <text x="612" y="190" font-family="ui-monospace, Menlo, monospace" font-size="8.8" fill="#24629c">&#x2022; Async Readback: obs_async &#x2248; iPre &#x2218; obs_sync</text>
+  <text x="612" y="212" font-family="ui-monospace, Menlo, monospace" font-size="8.4" fill="#5c626b">ADD.MonadSwap: Reader Dt == ST s (0 ULP) &#x2192; WebGPU IO</text>
+
+  <!-- Panel 3 (Mid-Right): 1080p 60fps Exact Resource Budget -->
+  <rect x="598" y="242" width="334" height="156" rx="6" fill="#faf8f3" stroke="#cbc5b7" stroke-width="1.2"/>
+  <text x="612" y="263" font-family="ui-monospace, Menlo, monospace" font-size="9.7" font-weight="700" fill="#176b5e">1080p 60fps Closed-Form Resource Budget</text>
+  <text x="612" y="284" font-family="ui-monospace, Menlo, monospace" font-size="8.8" fill="#1d2024">&#x2022; Working GPU buffers: 796.6 KB (&lt; 1 MB)</text>
+  <text x="612" y="302" font-family="ui-monospace, Menlo, monospace" font-size="8.8" fill="#1d2024">&#x2022; Total VRAM (1080p):  8.69 MB (&lt; 10 MB)</text>
+  <text x="612" y="320" font-family="ui-monospace, Menlo, monospace" font-size="8.8" fill="#1d2024">&#x2022; Host BW (O(1)):      352 B/frame (20.6 KB/s)</text>
+  <text x="612" y="338" font-family="ui-monospace, Menlo, monospace" font-size="8.8" fill="#1d2024">&#x2022; Shadow Rays (MSAA):  1/4 of pure SSAA</text>
+  <text x="612" y="362" font-family="ui-monospace, Menlo, monospace" font-size="8.7" font-weight="700" fill="#176b5e">&#x2713; atomic: 0  &#x2713; mat4x4: 0  &#x2713; 0-ULP replay &amp; recovery</text>
+  <text x="612" y="382" font-family="ui-monospace, Menlo, monospace" font-size="8.3" fill="#5c626b">switchM + ScLERP camera &#x00B7; PGS vs CSR-Jacobi &#x00B7; IK drag</text>
+
+  <!-- Bottom Pipeline Bar: 4-Group 14-Stage Single-CommandEncoder Architecture -->
+  <rect x="28.0" y="416" width="214" height="66" rx="5" fill="#faf8f3" stroke="#24629c" stroke-width="1.3"/>
+  <text x="39.0" y="434" font-family="ui-monospace, Menlo, monospace" font-size="9.4" font-weight="700" fill="#24629c">Stage A (1)</text>
+  <text x="39.0" y="450" font-family="ui-monospace, Menlo, monospace" font-size="9.8" font-weight="700" fill="#1e2329">CGA-IK + ScLERP</text>
+  <text x="39.0" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="8.6" fill="#5a606a">B_ik Twist &amp; 4 CGA Sph (0 B)</text>
+  <line x1="242.0" y1="449" x2="256.0" y2="449" stroke="#176b5e" stroke-width="1.6"/>
+  <polygon points="253.0,445 259.0,449 253.0,453" fill="#176b5e"/>
+  <rect x="259.0" y="416" width="214" height="66" rx="5" fill="#faf8f3" stroke="#176b5e" stroke-width="1.3"/>
+  <text x="270.0" y="434" font-family="ui-monospace, Menlo, monospace" font-size="9.4" font-weight="700" fill="#176b5e">Stage B (6)</text>
+  <text x="270.0" y="450" font-family="ui-monospace, Menlo, monospace" font-size="9.8" font-weight="700" fill="#1e2329">Parallel Physics</text>
+  <text x="270.0" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="8.6" fill="#5a606a">perm32 MIS + 4-Phase (4 B ShMem)</text>
+  <line x1="473.0" y1="449" x2="487.0" y2="449" stroke="#176b5e" stroke-width="1.6"/>
+  <polygon points="484.0,445 490.0,449 484.0,453" fill="#176b5e"/>
+  <rect x="490.0" y="416" width="214" height="66" rx="5" fill="#faf8f3" stroke="#b35927" stroke-width="1.3"/>
+  <text x="501.0" y="434" font-family="ui-monospace, Menlo, monospace" font-size="9.4" font-weight="700" fill="#b35927">Stage C (6)</text>
+  <text x="501.0" y="450" font-family="ui-monospace, Menlo, monospace" font-size="9.8" font-weight="700" fill="#1e2329">Zero-Copy Tiled Rast</text>
+  <text x="501.0" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="8.6" fill="#5a606a">2-slot Clip + 4-Pass Radix (3.7KB)</text>
+  <line x1="704.0" y1="449" x2="718.0" y2="449" stroke="#176b5e" stroke-width="1.6"/>
+  <polygon points="715.0,445 721.0,449 715.0,453" fill="#176b5e"/>
+  <rect x="721.0" y="416" width="214" height="66" rx="5" fill="#faf8f3" stroke="#6f4296" stroke-width="1.3"/>
+  <text x="732.0" y="434" font-family="ui-monospace, Menlo, monospace" font-size="9.4" font-weight="700" fill="#6f4296">Stage D (1)</text>
+  <text x="732.0" y="450" font-family="ui-monospace, Menlo, monospace" font-size="9.8" font-weight="700" fill="#1e2329">Async Telemetry</text>
+  <text x="732.0" y="468" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="8.6" fill="#5a606a">96 B iPre Double-Buf (0 stalls)</text>
+  <text x="28" y="516" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#5c626b">Single Source of Truth: Pfr3d.Engine.Runtime + Pfr3d.Codegen.Ch17MVP &#x2192; ch17_mvp.wgsl (Click "Launch Demo" on HTTPS/localhost)</text>
+</svg>
